@@ -41,12 +41,14 @@ export async function getToday(client, userId, { date, startOfDayISO }) {
   const q = (t) => client.from(t).select('*').eq('user_id', userId)
   const archived = await archivedProjectIds(client, userId)
   const live = (rows) => rows.filter(r => !archived.has(r.project_id))
-  const [tasks, tests, meetings, queue, scribbles] = (await Promise.all([
+  const [tasks, tests, meetings, queue, scribbles, pTasks, pTests] = (await Promise.all([
     q('issues').lte('due_date', date).order('due_date', { ascending: true }),
     q('test_cases').lte('due_date', date).order('due_date', { ascending: true }),
     q('meetings').eq('meeting_date', date).order('start_time', { ascending: true }),
     q('task_queue').order('position', { ascending: true }),
     q('notes').eq('category', 'scratch').gte('created_at', startOfDayISO).order('created_at', { ascending: false }),
+    q('issues').lte('planned_for', date),
+    q('test_cases').lte('planned_for', date),
   ])).map(r => live(unwrap(r)))
 
   // Resolve queue entries to their task / test rows
@@ -58,6 +60,7 @@ export async function getToday(client, userId, { date, startOfDayISO }) {
   ])).map(unwrap)
   const byId = Object.fromEntries([...qTasks.map(r => [r.id, { ...r, kind: 'issue' }]), ...qTests.map(r => [r.id, { ...r, kind: 'test' }])])
   const isOpen = (r) => (r.kind === 'test' ? !TEST_DONE.includes(r.status) : !isTaskDone(r.status))
+  const plannedItems = [...pTasks.map(r => ({ ...r, kind: 'issue' })), ...pTests.map(r => ({ ...r, kind: 'test' }))].filter(isOpen)
 
   return {
     today: date,
@@ -68,6 +71,9 @@ export async function getToday(client, userId, { date, startOfDayISO }) {
     meetings: meetings.filter(m => !m.cancelled),
     queue: queue.map(x => ({ ...x, item: byId[x.item_id] })).filter(x => x.item && isOpen(x.item)),
     scribbles,
+    // Week planning: open items planned for today, and plans from earlier days that didn't happen
+    planned: plannedItems.filter(r => r.planned_for === date),
+    slipped: plannedItems.filter(r => r.planned_for < date),
   }
 }
 

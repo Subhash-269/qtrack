@@ -5,7 +5,7 @@
 import { dayBounds, getToday, searchTasks, getFocusStats } from '../_shared/today.js'
 import {
   UserError, WRITE_LIMIT_PER_HOUR, getTimer, startFocus, pauseFocus, resumeFocus, stopFocus,
-  addTask, addToQueue, captureNote, deleteTask, updateTask, logFocus, replanDay, breakDownTask, undoCall, writesAllowed, writesInLastHour,
+  addTask, addToQueue, captureNote, deleteTask, updateTask, logFocus, replanDay, breakDownTask, planWeek, weekSummary, undoCall, writesAllowed, writesInLastHour,
   listProjects, setProjectArchived,
 } from '../_shared/actions.js'
 
@@ -36,6 +36,8 @@ export const TOOLS = {
         due: t.due.map(r => ({ ...compactTask(r), project: project(r.project_id), overdue: r.due_date < t.today })),
         meetings: t.meetings.map(m => ({ id: m.id, title: m.title, start_time: m.start_time, end_time: m.end_time, attended: !!m.attended, project: project(m.project_id) })),
         scribbles: t.scribbles.map(n => ({ id: n.id, text: n.content || n.title, created_at: n.created_at, project: project(n.project_id) })),
+        planned_today: (t.planned || []).map(r => ({ ...compactTask(r), project: project(r.project_id) })),
+        planned_earlier_not_done: (t.slipped || []).map(r => ({ ...compactTask(r), planned_for: r.planned_for, project: project(r.project_id) })),
       }
       const summary = `${data.date}: ${data.up_next.length} up next, ${data.due.length} due or overdue, ${data.meetings.length} meetings, ${data.scribbles.length} scribbles.`
       return { summary, data }
@@ -157,7 +159,8 @@ export const TOOLS = {
       project: z.string().optional().describe('Project name (or part of it)'),
       type: z.enum(['todo', 'bug']).optional().describe('Default "todo"'),
       priority: z.enum(['critical', 'high', 'medium', 'low']).optional().describe('Default "medium"'),
-      due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('YYYY-MM-DD'),
+      due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('YYYY-MM-DD, the deadline'),
+      planned_for: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('YYYY-MM-DD, the day to work on it'),
       queue: z.boolean().optional().describe('Also add it to the queue'),
     }),
     run: ({ client, userId }, args) => addTask(client, userId, args),
@@ -191,11 +194,33 @@ export const TOOLS = {
       task_id: z.string().describe('Id of the task'),
       status: z.enum(['todo', 'in_progress', 'done', 'skipped', 'open', 'fixed', 'verified', 'wont_fix']).optional().describe('"todo", "in_progress", "done" or "skipped". Old words (open, fixed, verified, wont_fix) still work'),
       priority: z.enum(['critical', 'high', 'medium', 'low']).optional(),
-      due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().describe('YYYY-MM-DD, or null to clear'),
+      due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().describe('YYYY-MM-DD deadline, or null to clear'),
+      planned_for: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().describe('YYYY-MM-DD day to work on it, or null to unplan'),
       title: z.string().min(1).max(200).optional().describe('New title'),
       type: z.enum(['todo', 'bug']).optional(),
     }),
     run: ({ client, userId }, args) => updateTask(client, userId, args),
+  },
+
+  get_week: {
+    scope: 'read',
+    title: 'This week',
+    description: "The user's week (Monday or Sunday start, as they set it): for each day the tasks planned for it with estimates and planned pomodoros vs their daily goal, plus open tasks not planned yet, deadlines and meetings. Use before plan_week. `date` picks the week (default today).",
+    input: (z) => ({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('Any day in the week, YYYY-MM-DD'), timezone: tzField(z) }),
+    run: ({ client, userId }, { date, timezone }) => weekSummary(client, userId, { date: date || dayBounds(validTz(timezone || 'UTC')).date }),
+  },
+
+  plan_week: {
+    scope: 'write',
+    title: 'Plan the week',
+    description: "Put tasks on days: sets each task's planned day (when to work on it; the deadline stays as it is). Tasks planned for today show in QTrack's Up next. Keep each day near the user's daily goal from get_week, leave room for meetings, and say what you'll plan before doing it. day null unplans. One undo reverses all of it.",
+    input: (z) => ({
+      moves: z.array(z.object({
+        task_id: z.string().describe('Id from get_week, get_today or search_tasks'),
+        day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().describe('YYYY-MM-DD, or null to unplan'),
+      })).min(1).max(60),
+    }),
+    run: ({ client, userId }, args) => planWeek(client, userId, args),
   },
 
   break_down_task: {
@@ -216,7 +241,7 @@ export const TOOLS = {
   replan_day: {
     scope: 'write',
     title: 'Replan the day',
-    description: 'Move leftover tasks or test cases (e.g. overdue ones from get_today) in one go. For each, "today" keeps it due today and adds it to Up next, "tomorrow" sets the next day as the date, "later" clears the date (it stays in its list), "let_go" marks a task Skipped. Say what you will do and confirm with the user first. Undo puts everything back.',
+    description: 'Move leftover tasks or test cases (e.g. overdue ones from get_today) in one go. For each, "today" plans it for today and adds it to Up next, "tomorrow" plans it for tomorrow, "later" unplans it (it stays in its list), "let_go" marks a task Skipped. A deadline that has already passed moves with it. Say what you will do and confirm with the user first. Undo puts everything back.',
     input: (z) => ({
       moves: z.array(z.object({
         task_id: z.string().describe('Id from get_today or search_tasks'),

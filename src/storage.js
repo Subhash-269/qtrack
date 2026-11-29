@@ -3,6 +3,7 @@
 import { supabase } from './supabaseClient'
 import { getToday } from '../supabase/functions/_shared/today.js'
 import { isTaskDone } from '../supabase/functions/_shared/status.js'
+import { getWeek } from '../supabase/functions/_shared/week.js'
 import { undoCall } from '../supabase/functions/_shared/actions.js'
 
 const uid = async () => {
@@ -170,6 +171,7 @@ export async function updateIssue(id, updates) {
   if (updates.file_id !== undefined) fields.file_id = updates.file_id;
   if (updates.estimated_pomodoros !== undefined) fields.estimated_pomodoros = updates.estimated_pomodoros;
   if (updates.due_date !== undefined) fields.due_date = updates.due_date || null;
+  if (updates.planned_for !== undefined) fields.planned_for = updates.planned_for || null;
   if (updates.repo_name !== undefined) fields.repo_name = updates.repo_name || '';
   if (updates.branch_name !== undefined) fields.branch_name = updates.branch_name || '';
   if (updates.meeting_tag !== undefined) fields.meeting_tag = updates.meeting_tag || null;
@@ -244,6 +246,7 @@ export async function updateTestCase(id, updates) {
   if (updates.file_id !== undefined) fields.file_id = updates.file_id;
   if (updates.estimated_pomodoros !== undefined) fields.estimated_pomodoros = updates.estimated_pomodoros;
   if (updates.due_date !== undefined) fields.due_date = updates.due_date || null;
+  if (updates.planned_for !== undefined) fields.planned_for = updates.planned_for || null;
   if (updates.repo_name !== undefined) fields.repo_name = updates.repo_name || '';
   if (updates.branch_name !== undefined) fields.branch_name = updates.branch_name || '';
   if (updates.meeting_tag !== undefined) fields.meeting_tag = updates.meeting_tag || null;
@@ -850,6 +853,41 @@ export async function setDailyGoal(pomodoros) {
   const user_id = await uid()
   const { error } = await supabase.from('user_settings').upsert({ user_id, daily_goal_pomodoros: pomodoros, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
   if (error) throw error
+}
+
+// Week start (1 = Monday, 0 = Sunday), saved to the account like the daily goal
+export async function getWeekStart() {
+  const user_id = await uid()
+  const { data, error } = await supabase.from('user_settings').select('week_starts_on').eq('user_id', user_id).maybeSingle()
+  if (error) return 1
+  return data?.week_starts_on === 0 ? 0 : 1
+}
+export async function setWeekStart(day) {
+  const user_id = await uid()
+  const { error } = await supabase.from('user_settings').upsert({ user_id, week_starts_on: day === 0 ? 0 : 1, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+  if (error) throw error
+}
+
+// The Week view's data: planned items per day, unplanned, deadlines, meetings (all projects)
+export async function getWeekData(date, startsOn = 1) {
+  return getWeek(supabase, await uid(), { date, startsOn })
+}
+
+// Set (or clear, with null) the day a task or test case is planned for
+export async function setPlannedFor(kind, id, day) {
+  const { error } = await supabase.from(kind === 'test' ? 'test_cases' : 'issues').update({ planned_for: day || null }).eq('id', id)
+  if (error) throw error
+}
+
+// Quick add from Today / Week: a to-do in a project, optionally planned for a day
+export async function createQuickTask(projectId, title, plannedFor = null) {
+  const user_id = await uid()
+  const { data, error } = await supabase.from('issues').insert({
+    user_id, project_id: projectId, file_id: null, title, type: 'todo', priority: 'medium', description: '',
+    estimated_pomodoros: 1, due_date: null, repo_name: '', branch_name: '', meeting_tag: null, ...(plannedFor ? { planned_for: plannedFor } : {}),
+  }).select().single()
+  if (error) throw error
+  return data
 }
 
 // Focus sessions across all projects between two instants, for the Today focus chart.

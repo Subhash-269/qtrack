@@ -374,14 +374,19 @@ describe('replan_day', () => {
     const { data, summary } = await call('replan_day', { moves: [{ task_id: a.id, to: 'today' }, { task_id: b.id, to: 'tomorrow' }, { task_id: c.id, to: 'later' }, { task_id: d.id, to: 'let_go' }] })
     expect(summary).toMatch(/^Replanned 4: 1 today, 1 tomorrow, 1 later, 1 let go\.$/)
     const after = Object.fromEntries((await rows('issues')).map(i => [i.id, i]))
-    expect(after[a.id].due_date).toBe(today)
+    expect(after[a.id].planned_for).toBe(today)
     expect((await rows('task_queue')).some(q => q.item_id === a.id)).toBe(true)
-    expect(after[b.id].due_date > today).toBe(true)
-    expect(after[c.id].due_date).toBeNull()
+    expect(after[b.id].planned_for > today).toBe(true)
+    expect(after[c.id].planned_for).toBeNull()
     expect(after[d.id].status).toBe('skipped')
+    // a passed deadline moves with the plan; a future one stays
+    for (const [x, day] of [[a, today], [b, after[b.id].planned_for], [c, null]]) {
+      expect(after[x.id].due_date ?? null).toBe(x.due_date && x.due_date < today ? day : (x.due_date ?? null))
+    }
     await call('undo', { undo_id: data.undo_id })
     const back = Object.fromEntries((await rows('issues')).map(i => [i.id, i]))
     expect([back[a.id].due_date, back[b.id].due_date, back[c.id].due_date, back[d.id].status]).toEqual([a.due_date, b.due_date, c.due_date, d.status])
+    expect([back[a.id].planned_for, back[b.id].planned_for, back[c.id].planned_for].map(v => v ?? null)).toEqual([null, null, null])
     expect((await rows('task_queue')).some(q => q.item_id === a.id)).toBe(false)
   })
 })

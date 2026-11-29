@@ -1,0 +1,61 @@
+// Week planning: week bounds (Monday or Sunday start), getWeek, get_week / plan_week tools,
+// and Today picking up planned tasks.
+import { describe, it, expect, beforeEach } from 'vitest'
+import { mockSupabase as client, resetDemo } from '../src/demo/mockSupabase.js'
+import { DEMO_USER } from '../src/demo/seed.js'
+import { callTool } from '../supabase/functions/mcp/tools.js'
+import { weekOf, getWeek, addDays } from '../supabase/functions/_shared/week.js'
+import { getToday } from '../supabase/functions/_shared/today.js'
+
+const userId = DEMO_USER.id
+const call = (name, args) => callTool(name, { client, userId, clientId: 'test' }, args)
+const openTasks = async () => (await client.from('issues').select('*').eq('user_id', userId)).data.filter(i => !['done', 'skipped'].includes(i.status))
+
+beforeEach(() => resetDemo())
+
+describe('weekOf', () => {
+  it('starts on Monday by default and on Sunday when asked', () => {
+    expect(weekOf('2026-11-29')).toMatchObject({ start: '2026-11-23', end: '2026-11-29' }) // a Sunday ends a Monday week
+    expect(weekOf('2026-11-30')).toMatchObject({ start: '2026-11-30', end: '2026-12-06' })
+    expect(weekOf('2026-11-29', 0)).toMatchObject({ start: '2026-11-29', end: '2026-12-05' })
+    expect(weekOf('2026-12-31').days).toHaveLength(7)
+  })
+})
+
+describe('plan_week and get_week', () => {
+  beforeEach(() => client.from('mcp_settings').insert({ user_id: userId, allow_writes: true }))
+
+  it('plans tasks onto days, shows them per day with pomodoros, and one undo reverses all', async () => {
+    const [a, b] = await openTasks()
+    const mon = weekOf(new Date().toISOString().slice(0, 10)).start
+    const { data, summary } = await call('plan_week', { moves: [{ task_id: a.id, day: mon }, { task_id: b.id, day: addDays(mon, 2) }] })
+    expect(summary).toMatch(/^Planned 2 tasks across 2 days/)
+    const wk = await call('get_week', { date: mon })
+    expect(wk.data.week_starts_on).toBe('monday')
+    expect(wk.data.days[0].items.map(i => i.id)).toContain(a.id)
+    expect(wk.data.days[2].items.map(i => i.id)).toContain(b.id)
+    expect(wk.data.days[0].planned_pomodoros).toBeGreaterThan(0)
+    expect(wk.data.unplanned.map(i => i.id)).not.toContain(a.id)
+    // deadlines don't change
+    expect((await openTasks()).find(t => t.id === a.id).due_date ?? null).toBe(a.due_date ?? null)
+    await call('undo', { undo_id: data.undo_id })
+    expect((await openTasks()).find(t => t.id === a.id).planned_for ?? null).toBeNull()
+  })
+
+  it('honours a Sunday week start', async () => {
+    await client.from('user_settings').insert({ user_id: userId, week_starts_on: 0, daily_goal_pomodoros: 6 })
+    const wk = await call('get_week', { date: '2026-11-29' })
+    expect(wk.data).toMatchObject({ start: '2026-11-29', week_starts_on: 'sunday', daily_goal_pomodoros: 6 })
+  })
+
+  it('Today lists tasks planned for today, and plans from earlier days that did not happen', async () => {
+    const [a, b] = await openTasks()
+    const today = new Date().toISOString().slice(0, 10)
+    await call('plan_week', { moves: [{ task_id: a.id, day: today }, { task_id: b.id, day: addDays(today, -2) }] })
+    const t = await getToday(client, userId, { date: today, startOfDayISO: new Date(today + 'T00:00:00Z').toISOString() })
+    expect(t.planned.map(r => r.id)).toContain(a.id)
+    expect(t.slipped.map(r => r.id)).toContain(b.id)
+    const w = await getWeek(client, userId, { date: today })
+    expect(w.days.flatMap(d => d.items).map(r => r.id)).toContain(a.id)
+  })
+})

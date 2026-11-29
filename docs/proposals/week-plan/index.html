@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week Planning</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#1B1B19; --side:#1F1F1D; --surface:#222220; --line2:#292926; --raise2:#2E2E2B; --line:#34342F; --dim:#6E6D66; --muted:#9C9A92; --sub:#ABA9A1; --soft:#C4C2B9; --title:#DAD8CF; --text:#E6E4DC; --red:#D98880; --green:#7FBFA0; --blue:#8FB8D6; --amber:#E0B872; --purple:#B3AEDF; --mono:"DM Mono", ui-monospace, monospace;
+    --p1:#AFA9EC; --p2:#85B7EB; --p3:#5DCAA5; --p4:#FAC775; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #121211; color: var(--text); font-family: "DM Sans", system-ui, sans-serif; font-size: 13px; padding: 36px 28px 48px; width: 1480px; }
+  header { margin-bottom: 22px; }
+  header h1 { font-size: 20px; font-weight: 600; }
+  header p { color: var(--sub); margin-top: 6px; max-width: 900px; line-height: 1.55; }
+  .cap { font-size: 11px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; margin-bottom: 8px; }
+  .cap b { color: var(--soft); font-weight: 500; }
+  .note { font-size: 11.5px; color: var(--sub); line-height: 1.5; margin-top: 8px; }
+
+  /* app frame */
+  .app { display: flex; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg); height: 640px; }
+  .rail { width: 54px; background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 0; flex-shrink: 0; }
+  .rail .logo { width: 24px; height: 24px; border-radius: 6px; background: var(--title); color: var(--bg); font-weight: 700; font-size: 12px; display: grid; place-items: center; margin-bottom: 10px; }
+  .rail i { width: 34px; height: 30px; border-radius: 7px; display: grid; place-items: center; color: var(--muted); font-style: normal; font-size: 13px; }
+  .rail i.on { background: var(--line); color: var(--text); }
+  .main { flex: 1; padding: 18px 20px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  .bar { display: flex; align-items: center; gap: 10px; }
+  .bar h2 { font-size: 17px; font-weight: 500; }
+  .nav { display: inline-flex; gap: 4px; }
+  .nav span, .pill { border: 1px solid var(--dim); border-radius: 6px; padding: 3px 9px; font-size: 11.5px; color: var(--soft); }
+  .grow { flex: 1; }
+  .cap-total { font-family: var(--mono); font-size: 12px; color: var(--sub); }
+  .cap-total b { color: var(--text); font-weight: 500; }
+
+  .board { flex: 1; display: grid; grid-template-columns: 210px repeat(7, minmax(0, 1fr)); gap: 8px; min-height: 0; }
+  .col { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .col.today { border-color: var(--dim); box-shadow: inset 0 2px 0 var(--red); }
+  .col.past { opacity: .6; }
+  .dh { display: flex; justify-content: space-between; align-items: baseline; }
+  .dh b { font-size: 12px; font-weight: 600; color: var(--title); }
+  .dh span { font-size: 10.5px; color: var(--muted); }
+  .meter { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--green); border-radius: 3px; }
+  .meter.over i { background: var(--amber); }
+  .mlabel { font-family: var(--mono); font-size: 10px; color: var(--muted); display: flex; justify-content: space-between; }
+  .mlabel.over { color: var(--amber); }
+  .card { background: var(--raise2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 7px; display: flex; flex-direction: column; gap: 4px; }
+  .card .t { font-size: 11.5px; color: var(--title); line-height: 1.3; }
+  .card .m { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--muted); }
+  .card .m i { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .card .m .poms { margin-left: auto; font-family: var(--mono); }
+  .card.done { opacity: .5; } .card.done .t { text-decoration: line-through; }
+  .card.drag { transform: rotate(-2deg); box-shadow: 0 10px 24px rgba(0,0,0,.45); border-color: var(--dim); }
+  .due { color: var(--amber); }
+  .add { font-size: 10.5px; color: var(--muted); border: 1px dashed var(--line); border-radius: 6px; padding: 4px 7px; }
+  .ghost { border: 1px dashed var(--dim); border-radius: 6px; height: 34px; }
+  .deadline { font-size: 10px; color: var(--amber); border-top: 1px dashed var(--line); padding-top: 5px; margin-top: auto; }
+  .tray .dh b { color: var(--soft); }
+  .tray .hint { font-size: 10.5px; color: var(--muted); line-height: 1.4; }
+  .meet { font-size: 10px; color: var(--purple); background: #24223A; border: 1px solid #3B3666; border-radius: 5px; padding: 3px 6px; }
+
+  .row2 { display: grid; grid-template-columns: 1fr 380px; gap: 22px; margin-top: 26px; align-items: start; }
+  .panel { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 16px; }
+  .chat .you { background: #2C2B27; border-radius: 12px 12px 4px 12px; padding: 9px 12px; font-size: 12.5px; margin-left: auto; max-width: 85%; }
+  .chat .ai { margin-top: 10px; font-size: 12.5px; color: var(--title); line-height: 1.5; }
+  .tool { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 6px 10px; font-size: 11.5px; color: var(--sub); margin: 6px 0; display: flex; gap: 8px; }
+  .tool code { font-family: var(--mono); color: var(--purple); }
+  .phone { width: 380px; border: 1px solid var(--line); border-radius: 26px; background: var(--bg); padding: 16px; }
+  .phone .day { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 10px; margin-top: 8px; }
+  .phone .day.today { box-shadow: inset 3px 0 0 var(--red); }
+  .notes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 26px; }
+  .notes h3 { font-size: 12px; font-weight: 600; color: var(--soft); margin-bottom: 6px; }
+  .notes li { font-size: 12px; color: var(--sub); line-height: 1.5; margin: 0 0 5px 16px; }
+  .notes b { color: var(--title); font-weight: 500; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Week: plan the week, and each day follows it</h1>
+  <p>A new <b>Week</b> view. Every task can get a <b>planned for</b> day, separate from its deadline. Drag tasks onto days; each day shows planned pomodoros against your daily goal. Whatever is planned for today becomes Today's Up next. Claude can plan the week straight into it.</p>
+</header>
+
+<div class="cap"><b>Desktop</b> · Week of Nov 30, all projects</div>
+<div class="app">
+  <div class="rail"><div class="logo">Q</div><i>☀</i><i class="on">▤</i><i>◎</i></div>
+  <div class="main">
+    <div class="bar">
+      <h2>Week</h2><span class="nav"><span>‹</span><span>This week</span><span>›</span></span>
+      <span style="font-size:12px;color:var(--muted)">Nov 30 – Dec 6</span>
+      <span class="grow"></span>
+      <span class="cap-total">planned <b>31</b> / 40 pomodoros</span>
+      <span class="pill">All projects ▾</span><span class="pill" style="background:var(--title);color:var(--bg);border-color:var(--title);font-weight:500">+ Task</span>
+    </div>
+    <div class="board">
+      <div class="col tray">
+        <div class="dh"><b>Not planned</b><span>5</span></div>
+        <div class="hint">Drag onto a day. Sorted by deadline.</div>
+        <div class="card"><div class="t">Capstone: 1-min speech</div><div class="m"><i style="background:var(--p1)"></i>Academic<span class="poms">2</span></div><div class="m"><span class="due">due Thu</span></div></div>
+        <div class="card"><div class="t">Update résumé</div><div class="m"><i style="background:var(--p4)"></i>Jobs<span class="poms">2</span></div></div>
+        <div class="card"><div class="t">Clean up README</div><div class="m"><i style="background:var(--p2)"></i>Q Track<span class="poms">1</span></div></div>
+        <div class="card"><div class="t">Book dentist</div><div class="m"><i style="background:var(--p3)"></i>Personal<span class="poms">1</span></div></div>
+        <div class="card"><div class="t">Read ch. 9</div><div class="m"><i style="background:var(--p1)"></i>Academic<span class="poms">3</span></div></div>
+      </div>
+
+      <div class="col past">
+        <div class="dh"><b>Sun 29</b><span>done</span></div>
+        <div class="meter"><i style="width:75%"></i></div><div class="mlabel"><span>6 / 8</span><span>✓ 6</span></div>
+        <div class="card done"><div class="t">Enter M3 grades</div><div class="m"><i style="background:var(--p1)"></i>Academic<span class="poms">2</span></div></div>
+        <div class="card done"><div class="t">Weekly review</div><div class="m"><i style="background:var(--p3)"></i>Personal<span class="poms">1</span></div></div>
+      </div>
+
+      <div class="col today">
+        <div class="dh"><b>Mon 30</b><span>today</span></div>
+        <div class="meter"><i style="width:88%"></i></div><div class="mlabel"><span>7 / 8</span><span>1 done</span></div>
+        <div class="card done"><div class="t">Pay gas bill</div><div class="m"><i style="background:var(--p3)"></i>Personal<span class="poms">1</span></div></div>
+        <div class="card"><div class="t">Stats dashboard: build charts</div><div class="m"><i style="background:var(--p1)"></i>Academic<span class="poms">4</span></div></div>
+        <div class="card"><div class="t">Pay rent</div><div class="m"><i style="background:var(--p3)"></i>Personal<span class="poms">1</span></div><div class="m"><span class="due">due today</span></div></div>
+        <div class="card"><div class="t">Discussion post 12</div><div class="m"><i style="background:var(--p1)"></i>Academic<span class="poms">1</span></div></div>
+        <div class="add">+ Add</div>
+      </div>
+
+      <div class="col">
+        <div class="dh"><b>Tue 1</b><span></span></div>
+        <div class="meter over"><i style="width:100%"></i></div><div class="mlabel over"><span>10 / 8</span><span>over by 2</span></div>
+        <div class="meet">◎ 2:00 Sprint sync</div>
+        <div class="card"><div class="t">Stats dashboard: write-up</div><div class="m"><i style="background:var(--p1)"></i>Academic<span class="poms">3</span></div></div>
+        <div class="card"><div class="t">M4 grading</div><div class="m"><i style="background:var(--p1)"></i>Academic<span class="poms">4</span></div></div>
+        <div class="card"><div class="t">Hybrid platform design</div><div class="m"><i style="background:var(--p1)"></i>Academic<span class="poms">3</span></div></div>
+        <div class="add">+ Add</div>
+      </div>
+
+      <div class="col">
+        <div class="dh"><b>Wed 2</b><span></span></div>
+        <div class="meter"><i style="width:63%"></i></div><div class="mlabel"><span>5 / 8</span><span></span></div>
+        <div class="card drag"><div class="t">M4 grading</div><div class="m"><i style="background:var(--p1)"></i>Academic<span class="poms">4</span></div></div>
+        <div class="ghost"></div>
+        <div class="card"><div class="t">Dashboard presentation</div><div class="m"><i style="background:var(--p1)"></i>Academic<span class="poms">2</span></div></div>
+        <div class="card"><div class="t">Follow up on referral</div><div class="m"><i style="background:var(--p4)"></i>Jobs<span class="poms">1</span></div></div>
+        <div class="add">+ Add</div>
+        <div class="deadline">⚑ due: Dashboard presentation</div>
+      </div>
+
+      <div class="col">
+        <div class="dh"><b>Thu 3</b><span></span></div>
+        <div class="meter"><i style="width:50%"></i></div><div class="mlabel"><span>4 / 8</span><span></span></div>
+        <div class="card"><div class="t">Hybrid platform: final edits</div><div class="m"><i style="background:var(--p1)"></i>Academic<span class="poms">2</span></div></div>
+        <div class="card"><div class="t">Today view polish</div><div class="m"><i style="background:var(--p2)"></i>Q Track<span class="poms">2</span></div></div>
+        <div class="add">+ Add</div>
+        <div class="deadline">⚑ due: Capstone speech (not planned)</div>
+      </div>
+
+      <div class="col">
+        <div class="dh"><b>Fri 4</b><span></span></div>
+        <div class="meter"><i style="width:38%"></i></div><div class="mlabel"><span>3 / 8</span><span></span></div>
+        <div class="card"><div class="t">Mock interview prep</div><div class="m"><i style="background:var(--p4)"></i>Jobs<span class="poms">3</span></div></div>
+        <div class="add">+ Add</div>
+      </div>
+
+      <div class="col">
+        <div class="dh"><b>Sat 5</b><span>rest</span></div>
+        <div class="meter"><i style="width:13%"></i></div><div class="mlabel"><span>1 / 3</span><span></span></div>
+        <div class="card"><div class="t">Groceries + laundry</div><div class="m"><i style="background:var(--p3)"></i>Personal<span class="poms">1</span></div></div>
+        <div class="add">+ Add</div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="note">Columns: Not planned, then Sun–Sat (or Mon–Sun, from your week-start setting). The meter is planned pomodoros vs your daily goal; amber when a day is over (Tue: 10 / 8). Today's column has the red top line. Deadlines show at the bottom of their day; a deadline with no planned work says so. Weekends can use a smaller goal (Sat: 3).</div>
+
+<div class="row2">
+  <section>
+    <div class="cap"><b>Claude</b> · plans straight into the Week view</div>
+    <div class="panel chat">
+      <div class="you">Plan my week in QTrack. About 8 pomodoros a day, keep Saturday light, grading must be done by Wednesday.</div>
+      <div class="ai">
+        <div class="tool"><code>get_week</code><span>14 open tasks · 3 deadlines · Sprint sync Tue 2 pm · 6 / 8 already on Mon</span></div>
+        <div class="tool"><code>plan_week</code><span>12 tasks planned Mon–Sat · Tue over by 2 → moved M4 grading to Wed</span></div>
+        Done. Monday and Tuesday are your heavy days, grading lands Wednesday ahead of its deadline, Saturday is just errands. Two tasks stay unplanned: the résumé and chapter 9. Say “undo” to put it all back.
+      </div>
+    </div>
+  </section>
+  <section>
+    <div class="cap"><b>Phone</b> · one day per row</div>
+    <div class="phone">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:16px">Week</b><span style="font-size:11px;color:var(--muted)">31 / 40</span></div>
+      <div class="day today"><div class="dh"><b>Mon 30 · today</b><span>7 / 8</span></div><div class="meter" style="margin-top:6px"><i style="width:88%"></i></div><div style="font-size:11.5px;color:var(--sub);margin-top:6px">Stats dashboard · Pay rent · Discussion 12</div></div>
+      <div class="day"><div class="dh"><b>Tue 1</b><span style="color:var(--amber)">10 / 8</span></div><div class="meter over" style="margin-top:6px"><i style="width:100%"></i></div><div style="font-size:11.5px;color:var(--sub);margin-top:6px">Write-up · M4 grading · Hybrid design</div></div>
+      <div class="day"><div class="dh"><b>Wed 2</b><span>5 / 8</span></div><div class="meter" style="margin-top:6px"><i style="width:63%"></i></div><div style="font-size:11.5px;color:var(--sub);margin-top:6px">Presentation · Referral</div></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:10px">Tap a day to open it · long-press a task to move it</div>
+    </div>
+  </section>
+</div>
+
+<div class="notes">
+  <div><h3>How a task gets a day</h3><ul>
+    <li>Drag it onto a day, or pick <b>Plan for</b> in the task panel</li>
+    <li><b>+ Add</b> under a day creates a task already planned for it</li>
+    <li>Replan's <b>Today / Tomorrow</b> set the planned day too</li>
+    <li>Claude's <b>plan_week</b> sets many at once, one undo</li></ul></div>
+  <div><h3>How the week feeds each day</h3><ul>
+    <li><b>Today's Up next</b> = tasks planned for today</li>
+    <li>Unfinished planned tasks show in <b>From earlier</b> next morning</li>
+    <li>The deadline (due date) stays separate and still shows on Today</li></ul></div>
+  <div><h3>Keeping it calm</h3><ul>
+    <li>Over-planned days turn amber, never red</li>
+    <li>No need to plan everything: <b>Not planned</b> is fine</li>
+    <li>Later, Goals group tasks; the week shows tasks only</li></ul></div>
+</div>
+</body>
+</html>
