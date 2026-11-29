@@ -1,12 +1,15 @@
 // mockSupabase.js — in-browser stand-in for the Supabase client, used by demo mode.
 // Implements just the query-builder, auth, storage and realtime surface that storage.js uses.
 // Data lives in localStorage, so each visitor gets a private copy that survives reloads.
-import { buildSeed, DEMO_USER } from './seed'
+import { buildSeed, buildStorySeed, DEMO_USER } from './seed'
 
-const DB_KEY = 'qtrack_demo_db_v1'
+// /demo?story: a fresh, nearly empty week on every load, for the walkthrough video
+const STORY = typeof location !== 'undefined' && new URLSearchParams(location.search).has('story')
+const DB_KEY = STORY ? 'qtrack_demo_story_v1' : 'qtrack_demo_db_v1'
 const today = () => new Date().toDateString()
 
 function loadDb() {
+  if (STORY) return { seededOn: today(), tables: buildStorySeed() }
   try {
     const saved = JSON.parse(localStorage.getItem(DB_KEY))
     // Reseed each day so relative dates ("due tomorrow", this week's chart) stay fresh

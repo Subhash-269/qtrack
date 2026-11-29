@@ -216,3 +216,23 @@ Table is (n+1) × (W+1) → **O(nW)** pseudo-polynomial.` })
 
   return T
 }
+
+// Story mode (/demo?story): a nearly empty week for the walkthrough video. One task planned for
+// today, a few to plan, one fixed evening errand later in the week, and a 4-pomodoro daily goal so
+// an over-full day is easy to show.
+export function buildStorySeed() {
+  const T = buildSeed()
+  for (const k of Object.keys(T)) if (!['timer_state', 'media_history', 'user_profiles'].includes(k)) T[k] = []
+  let k = 0
+  const row = (t, r) => { const x = { id: `${t}-story-${++k}`, user_id, created_at: at(1), ...r }; (T[t] ||= []).push(x); return x }
+  const P = row('projects', { name: 'My week', type: 'project', created_at: at(7) }).id
+  const task = (r) => row('issues', { project_id: P, file_id: null, type: 'todo', priority: 'medium', status: 'todo', description: '', estimated_pomodoros: 1, due_date: null, repo_name: '', branch_name: '', meeting_tag: null, resolved_at: null, scratch_notes: '', scratch_checklist: [], ...r })
+  task({ title: 'Write the report', estimated_pomodoros: 2, planned_for: day(0) })
+  task({ title: 'Prepare slides', estimated_pomodoros: 3, due_date: day(4) })
+  task({ title: 'Read chapter 4', estimated_pomodoros: 2 })
+  task({ title: 'Call the bank' })
+  task({ title: 'Gym + groceries', estimated_pomodoros: 2, planned_for: day(3) })
+  row('user_settings', { daily_goal_pomodoros: 4, week_starts_on: 1 })
+  return T
+}
+
