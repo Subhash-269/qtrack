@@ -4,6 +4,15 @@ export const DEMO_USER = { id: 'demo-user', email: 'demo@qtrack.app' }
 const user_id = DEMO_USER.id
 
 const at = (daysAgo, hour = 10, min = 0) => { const d = new Date(); d.setDate(d.getDate() - daysAgo); d.setHours(hour, min, 0, 0); return d.toISOString() }
+// A day later this week (Monday start). Late in the week, when that day has passed, the task is
+// planned on an earlier day of this week and already done, so the demo's Week view always looks
+// like a real week instead of a pile of leftovers.
+const plan = (k) => {
+  const w = (new Date().getDay() + 6) % 7
+  if (6 - w >= k) return { planned_for: day(k) }
+  const back = Math.max(-w, -k)
+  return { planned_for: day(back), status: 'done', resolved_at: new Date(Date.now() + back * 86400000).toISOString() }
+}
 const day = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 const tags = (...t) => JSON.stringify(t)
 
@@ -34,10 +43,10 @@ export function buildSeed() {
   }
   const issue = (r) => row('issues', { project_id: P, type: 'bug', priority: 'medium', status: 'todo', description: '', estimated_pomodoros: 2, due_date: null, repo_name: 'weather-app', branch_name: 'main', meeting_tag: null, resolved_at: null, scratch_notes: '', scratch_checklist: [], ...r })
   const i1 = issue({ title: 'Hourly forecast shows UTC instead of local time', file_id: f.api.id, priority: 'critical', status: 'in_progress', branch_name: 'feat/hourly-forecast', due_date: day(-1), estimated_pomodoros: 3, meeting_tag: tags('Sprint sync'), description: 'API returns `dt` in UTC seconds. We render it without applying the city timezone offset.', scratch_checklist: [{ text: 'Reproduce with Tokyo', done: true }, { text: 'Use timezone_offset from response', done: false }, { text: 'Add test for DST boundary', done: false }], created_at: at(3) })
-  const i2 = issue({ title: 'Cache never expires when offline', file_id: f.cache.id, priority: 'high', due_date: day(3), created_at: at(4) })
-  const i3 = issue({ title: 'Add °C / °F toggle to settings', file_id: f.units.id, type: 'todo', priority: 'medium', branch_name: 'feat/hourly-forecast', due_date: day(5), created_at: at(5) })
-  const i4 = issue({ title: 'City search drops results with accents (São Paulo)', file_id: f.picker.id, priority: 'high', created_at: at(6) })
-  const i5 = issue({ title: 'Write README setup section', type: 'todo', priority: 'low', file_id: f.readme.id, created_at: at(2) })
+  const i2 = issue({ title: 'Cache never expires when offline', file_id: f.cache.id, priority: 'high', due_date: day(3), planned_for: day(0), created_at: at(4) })
+  const i3 = issue({ title: 'Add °C / °F toggle to settings', file_id: f.units.id, type: 'todo', priority: 'medium', ...plan(1), branch_name: 'feat/hourly-forecast', due_date: day(5), created_at: at(5) })
+  const i4 = issue({ title: 'City search drops results with accents (São Paulo)', file_id: f.picker.id, priority: 'high', planned_for: day(-1), created_at: at(6) })
+  const i5 = issue({ title: 'Write README setup section', type: 'todo', priority: 'low', file_id: f.readme.id, ...plan(2), created_at: at(2) })
   issue({ title: 'Rate-limit forecast requests to 1/min per city', file_id: f.api.id, type: 'todo', priority: 'medium', status: 'done', resolved_at: at(2, 16), meeting_tag: tags('Sprint sync'), created_at: at(9) })
   issue({ title: 'Wind speed rounded to 0 for light breeze', file_id: f.units.id, priority: 'medium', status: 'done', resolved_at: at(3, 11), meeting_tag: tags('Sprint sync'), created_at: at(10) })
   issue({ title: 'Upgrade to Vite 8', file_id: f.cfg.id, type: 'todo', priority: 'low', status: 'done', resolved_at: at(1, 15), created_at: at(8) })
@@ -115,9 +124,9 @@ Next: hourly forecast, offline cache
   const cs = row('projects', { name: 'CS 5800 · Algorithms', type: 'project', created_at: at(29) })
   const C = cs.id
   const todo = (r) => row('issues', { project_id: C, file_id: null, type: 'todo', priority: 'medium', status: 'todo', description: '', estimated_pomodoros: 2, due_date: null, repo_name: '', branch_name: '', meeting_tag: null, resolved_at: null, scratch_notes: '', scratch_checklist: [], ...r })
-  const ps3 = todo({ title: 'Problem set 3 — shortest paths', priority: 'high', due_date: day(2), estimated_pomodoros: 6, scratch_checklist: [{ text: 'Q1 Dijkstra trace', done: true }, { text: 'Q2 negative cycles proof', done: false }, { text: 'Q3 Floyd-Warshall', done: false }] })
-  todo({ title: 'Read CLRS ch. 15 (DP) before lecture', due_date: day(4), estimated_pomodoros: 3 })
-  todo({ title: 'Midterm review sheet', priority: 'critical', due_date: day(9), estimated_pomodoros: 8 })
+  const ps3 = todo({ title: 'Problem set 3 — shortest paths', priority: 'high', due_date: day(2), planned_for: day(0), estimated_pomodoros: 6, scratch_checklist: [{ text: 'Q1 Dijkstra trace', done: true }, { text: 'Q2 negative cycles proof', done: false }, { text: 'Q3 Floyd-Warshall', done: false }] })
+  todo({ title: 'Read CLRS ch. 15 (DP) before lecture', due_date: day(4), ...plan(1), estimated_pomodoros: 3 })
+  todo({ title: 'Midterm review sheet', priority: 'critical', due_date: day(9), ...plan(2), estimated_pomodoros: 8 })
   todo({ title: 'Problem set 2 — graph traversal', status: 'done', resolved_at: at(5, 20) })
   row('task_queue', { project_id: C, item_type: 'issue', item_id: ps3.id, position: 0 })
 
@@ -207,3 +216,23 @@ Table is (n+1) × (W+1) → **O(nW)** pseudo-polynomial.` })
 
   return T
 }
+
+// Story mode (/demo?story): a nearly empty week for the walkthrough video. One task planned for
+// today, a few to plan, one fixed evening errand later in the week, and a 4-pomodoro daily goal so
+// an over-full day is easy to show.
+export function buildStorySeed() {
+  const T = buildSeed()
+  for (const k of Object.keys(T)) if (!['timer_state', 'media_history', 'user_profiles'].includes(k)) T[k] = []
+  let k = 0
+  const row = (t, r) => { const x = { id: `${t}-story-${++k}`, user_id, created_at: at(1), ...r }; (T[t] ||= []).push(x); return x }
+  const P = row('projects', { name: 'My week', type: 'project', created_at: at(7) }).id
+  const task = (r) => row('issues', { project_id: P, file_id: null, type: 'todo', priority: 'medium', status: 'todo', description: '', estimated_pomodoros: 1, due_date: null, repo_name: '', branch_name: '', meeting_tag: null, resolved_at: null, scratch_notes: '', scratch_checklist: [], ...r })
+  task({ title: 'Write the report', estimated_pomodoros: 2, planned_for: day(0) })
+  task({ title: 'Prepare slides', estimated_pomodoros: 3, due_date: day(4) })
+  task({ title: 'Read chapter 4', estimated_pomodoros: 2 })
+  task({ title: 'Call the bank' })
+  task({ title: 'Gym + groceries', estimated_pomodoros: 2, planned_for: day(3) })
+  row('user_settings', { daily_goal_pomodoros: 4, week_starts_on: 1 })
+  return T
+}
+
