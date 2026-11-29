@@ -1,0 +1,55 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 600px; height: 1080px; background: #171715; color: #E6E4DC; font-family: "Segoe UI", system-ui, sans-serif; display: flex; flex-direction: column; border-right: 1px solid #2C2C2A; }
+  .top { padding: 22px 26px; border-bottom: 1px solid #2C2C2A; display: flex; align-items: center; gap: 10px; }
+  .dot { width: 22px; height: 22px; border-radius: 50%; background: #C8846A; }
+  .top b { font-size: 19px; font-weight: 600; }
+  .conn { margin-left: auto; font-size: 13px; color: #7FBFA0; border: 1px solid #2F4A3C; background: #1C2A23; border-radius: 12px; padding: 3px 10px; }
+  .feed { flex: 1; padding: 26px; display: flex; flex-direction: column; gap: 16px; overflow: hidden; }
+  .you { align-self: flex-end; background: #2C2B27; border-radius: 16px 16px 4px 16px; padding: 13px 16px; font-size: 18px; line-height: 1.45; max-width: 88%; }
+  .ai { font-size: 18px; line-height: 1.55; color: #DAD8CF; }
+  .who { font-size: 13px; color: #9C9A92; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
+  .who i { width: 14px; height: 14px; border-radius: 50%; background: #C8846A; display: inline-block; }
+  .tool { border: 1px solid #34342F; background: #222220; border-radius: 10px; padding: 9px 12px; font-size: 14.5px; color: #ABA9A1; display: flex; gap: 10px; align-items: baseline; margin: 6px 0; }
+  .tool code { font-family: Consolas, monospace; color: #B3AEDF; font-size: 14.5px; }
+  .tool .ok { margin-left: auto; color: #7FBFA0; }
+  .hide { display: none; }
+  .fade { animation: in .45s ease-out both; }
+  @keyframes in { from { opacity: 0; transform: translateY(8px); } }
+  .input { margin: 0 26px 26px; border: 1px solid #6E6D66; border-radius: 14px; padding: 15px 16px; font-size: 17px; color: #9C9A92; min-height: 56px; }
+  .input.typing { color: #E6E4DC; }
+  .caret { display: inline-block; width: 2px; height: 20px; background: #E6E4DC; vertical-align: -3px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .tag { position: absolute; top: 26px; right: 150px; font-size: 11px; color: #6E6D66; letter-spacing: .08em; text-transform: uppercase; }
+</style></head>
+<body>
+<div class="top"><span class="dot"></span><b>Claude</b><span class="conn">● QTrack connected</span></div>
+<div class="feed" id="feed"></div>
+<div class="input" id="input">Message Claude…</div>
+<script>
+const feed = document.getElementById('feed'), input = document.getElementById('input');
+const add = (html) => { const d = document.createElement('div'); d.innerHTML = html; const el = d.firstElementChild; el.classList.add('fade'); feed.appendChild(el); return el; };
+const type = (text, ms) => new Promise(res => {
+  input.classList.add('typing'); let i = 0; const step = ms / text.length;
+  const t = setInterval(() => { i++; input.innerHTML = text.slice(0, i) + '<span class="caret"></span>'; if (i >= text.length) { clearInterval(t); res(); } }, step);
+});
+const send = (text) => { input.classList.remove('typing'); input.textContent = 'Message Claude…'; add(`<div class="you">${text}</div>`); };
+const at = (s, fn) => setTimeout(fn, s * 1000);
+const q1 = 'Plan my week in QTrack. About 4 pomodoros a day, keep Friday light.';
+const q2 = 'Start my first task.';
+let reply;
+at(3.0, () => type(q1, 3800));
+at(7.3, () => send(q1));
+at(8.4, () => { reply = add(`<div class="ai"><div class="who"><i></i>Claude</div></div>`); });
+at(8.9, () => reply.insertAdjacentHTML('beforeend', `<div class="tool fade"><code>get_week</code><span>1 planned · 3 not planned</span><span class="ok">✓</span></div>`));
+at(11.6, () => reply.insertAdjacentHTML('beforeend', `<div class="tool fade"><code>plan_week</code><span>3 tasks · Mon to Wed</span><span class="ok">✓</span></div>`));
+at(13.6, () => reply.insertAdjacentHTML('beforeend', `<div class="fade" style="margin-top:8px">Done. Monday: the report and the bank call. Tuesday: slides. Wednesday: chapter 4. Friday stays free.<br><span style="color:#9C9A92">Say “undo” to put it back.</span></div>`));
+at(17.0, () => type(q2, 1700));
+at(19.0, () => send(q2));
+at(20.2, () => { reply = add(`<div class="ai"><div class="who"><i></i>Claude</div></div>`); });
+at(20.7, () => reply.insertAdjacentHTML('beforeend', `<div class="tool fade"><code>start_focus</code><span>25 min · Write the report</span><span class="ok">✓</span></div>`));
+at(22.2, () => reply.insertAdjacentHTML('beforeend', `<div class="fade" style="margin-top:8px">Started 25 minutes on “Write the report”. Good luck!</div>`));
+</script>
+</body></html>
