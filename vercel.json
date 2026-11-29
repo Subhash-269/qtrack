@@ -5,6 +5,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/room/:code",
+      "destination": "/index.html"
+    },
+    {
       "source": "/oauth/consent",
       "destination": "/index.html"
     }

@@ -43,6 +43,14 @@ A Pomodoro timer that knows what you're working on.
 - The timer lives on the server, so it survives refreshes and syncs across devices
 - Log past work manually, get break ideas (🏢 office / 🏠 home), and play music from YouTube or Spotify in the bottom dock
 
+### 👥 Focus rooms
+Work alongside friends. Create a room from the Focus screen and share the invite link.
+
+- One shared Pomodoro timer for everyone in the room; the person who created it starts and pauses it
+- See who is here and whether they're focusing. Showing your task is off unless you turn it on
+- No chat while focusing, just 👋 🔥 👏. At each break, everyone can share one line about what they got done
+- Your focus time is saved to your own tasks, the same as a solo pomodoro
+
 ### ⚑ Tasks & test cases
 
 ![Tasks: bugs and to-dos with priority, status, repo/branch, pomodoro progress and linked test cases](docs/screenshots/issues.png)
