@@ -740,7 +740,7 @@ function FocusView({ daySessions, dailyGoal, onDailyGoal, tmr, taskName, issues,
             <textarea
               value={scratch}
               onChange={e => updateScratch(e.target.value)}
-              placeholder={"SQL, errors, notes...\n\n-- paste code here\n-- jot thoughts"}
+              placeholder={"Notes, ideas, links, anything on your mind…\n\nIt saves as you type."}
               style={{ flex: 1, padding: "8px 14px", fontSize: 12, background: "transparent", color: "var(--title)", border: "none", outline: "none", resize: "none", fontFamily: "'SF Mono', 'Fira Code', monospace", lineHeight: 1.6, minHeight: 120 }}
               onKeyDown={e => { if (e.key === "Tab") { e.preventDefault(); const s = e.target.selectionStart; const end = e.target.selectionEnd; updateScratch(scratch.substring(0, s) + "  " + scratch.substring(end)); setTimeout(() => { e.target.selectionStart = e.target.selectionEnd = s + 2; }, 0); } }}
             />
@@ -2740,7 +2740,7 @@ function NotesView({ notes, issues, files, testCases, projectId, reload, meeting
           <div style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
             <div style={{ flex: 1, maxWidth: 280 }}>
               <div style={{ fontSize: 11, color: "var(--purple)", marginBottom: 4 }}>📚 Topic</div>
-              <input list="study-topic-list" value={form.topic} onChange={e => setForm({ ...form, topic: e.target.value })} placeholder="e.g. Kafka, SQL, System Design" style={{ padding: "6px 10px", borderRadius: 6, fontSize: 12, background: "var(--bg)", color: "var(--text)", border: "1px solid var(--tint-purple-bd)", outline: "none", width: "100%", boxSizing: "border-box" }} />
+              <input list="study-topic-list" value={form.topic} onChange={e => setForm({ ...form, topic: e.target.value })} placeholder="e.g. Statistics, Spanish, System design" style={{ padding: "6px 10px", borderRadius: 6, fontSize: 12, background: "var(--bg)", color: "var(--text)", border: "1px solid var(--tint-purple-bd)", outline: "none", width: "100%", boxSizing: "border-box" }} />
               <datalist id="study-topic-list">{allTopics.map(f => <option key={f} value={f} />)}</datalist>
             </div>
           </div>
