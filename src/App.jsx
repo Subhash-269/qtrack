@@ -4,6 +4,8 @@ import * as db from "./storage";
 import TodayView from "./views/TodayView";
 import AssistantView from "./views/AssistantView";
 import WeekView from "./views/WeekView";
+import RoomView from "./views/RoomView";
+import useFocusRoom from "./useFocusRoom";
 import { TASK_STATUSES, TASK_STATUS_LABEL, isTaskDone, normalizeTaskStatus, taskStatusLabel } from "../supabase/functions/_shared/status.js";
 import Sidebar, { ProjectList, DeleteProjectDialog, ThemePicker } from "./components/Sidebar";
 import { getThemePref, setThemePref } from "./theme";
@@ -104,7 +106,7 @@ const MOBILE_CSS = `.qt-mobile [style*="grid-template-columns: 1fr 1fr"], .qt-mo
 
 export default function App({ session }) {
   const [projects, setProjects] = useState([]); const [files, setFiles] = useState([]); const [issues, setIssues] = useState([]); const [testCases, setTestCases] = useState([]); const [links, setLinks] = useState([]); const [activeProjectId, setActiveProjectId] = useState(null);
-  const [view, setView] = useState("today"); const [modal, setModal] = useState(null); const [linkModal, setLinkModal] = useState(null); const [sb, setSb] = useState(() => { try { return localStorage.getItem("qtrack_sb") !== "0"; } catch { return true; } });
+  const [view, setView] = useState(() => { try { return sessionStorage.getItem("qtrack_room_join") ? "room" : "today"; } catch { return "today"; } }); const [modal, setModal] = useState(null); const [linkModal, setLinkModal] = useState(null); const [sb, setSb] = useState(() => { try { return localStorage.getItem("qtrack_sb") !== "0"; } catch { return true; } });
   const [hiddenTabsMap, setHiddenTabsMap] = useState(() => { try { return JSON.parse(localStorage.getItem("qtrack_hidden_tabs_v2") || "{}"); } catch { return {}; } });
   const hiddenTabs = hiddenTabsMap[activeProjectId] || [];
   const toggleTab = (id) => {
@@ -134,6 +136,17 @@ export default function App({ session }) {
   const changeWeekStart = async (d) => { const prev = weekStart; setWeekStartState(d); try { await db.setWeekStart(d); } catch (e) { setWeekStartState(prev); alert("Couldn't save the week start: " + (e.message || e)); } };
   const changeDailyGoal = async (n) => { const prev = dailyGoal; setDailyGoalState(n); try { await db.setDailyGoal(n); } catch (e) { setDailyGoalState(prev); alert("Couldn't save the goal: " + (e.message || e)); } };
   const openOnMount = useRef(null); // item id the Tasks / Test cases view opens when it mounts
+
+  // Focus rooms: an invite link (/room/<code>) opens the join screen, even after signing in
+  const [roomInvite, setRoomInvite] = useState(() => { try { return sessionStorage.getItem("qtrack_room_join"); } catch { return null; } });
+  useEffect(() => { try { sessionStorage.removeItem("qtrack_room_join"); } catch { /* storage blocked */ } if (window.location.pathname.startsWith("/room/")) window.history.replaceState({}, "", "/"); }, []);
+  const fr = useFocusRoom({
+    userId: session.user.id,
+    defaultName: (session.user.user_metadata?.full_name || "").split(" ")[0] || (session.user.email || "").split("@")[0],
+    onLogFocus: async (secs, task) => {
+      try { await db.saveFocusSession(task?.project_id || activeProjectId, task?.id || null, null, "work", secs, "focus", ""); loadToday(); } catch (e) { console.error("Room focus log:", e); }
+    },
+  });
 
   // Show tutorial once per browser
   useEffect(() => {
@@ -412,7 +425,7 @@ export default function App({ session }) {
         <div style={{ padding: mobile ? "12px 16px" : "12px 28px", borderBottom: "1px solid var(--line)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
             {!sb && !mobile && <button onClick={() => setSb(true)} style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer", fontSize: 16 }}>☰</button>}
-            <span style={{ fontSize: mobile ? 17 : 16, fontWeight: mobile ? 600 : 500 }}>{view === "log" ? "Focus log" : view === "assistant" ? "Assistant access" : nav.find(n => n.id === view)?.l || ""}</span>
+            <span style={{ fontSize: mobile ? 17 : 16, fontWeight: mobile ? 600 : 500 }}>{view === "log" ? "Focus log" : view === "assistant" ? "Assistant access" : view === "room" ? "Focus room" : nav.find(n => n.id === view)?.l || ""}</span>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             {(view === "issues" || view === "tests") && <Input value={searchQ} onChange={setSearchQ} placeholder="Search..." style={{ width: mobile ? 120 : 180, fontSize: 12 }} />}
@@ -426,6 +439,14 @@ export default function App({ session }) {
           {view === "today" && <TodayView projects={projects} activeProjectId={activeProjectId} tmr={tmr} taskName={taskName} onStart={startFromToday} onPause={pauseTmr} onResume={resumeTmr} onDone={markDone} onOpenFocus={() => setView("focus")} onFocusMeeting={focusMeetingFromToday} onAddScribble={async (text) => { await db.createNote(activeProjectId, { content: text, category: "scratch" }); await reload(); }} onOpenItem={openItemInProject} onReload={reload} onQuickStart={quickStart} onKeepGoing={keepGoing} onQuickStop={quickStop} mobile={mobile} refreshOn={[projects, issues, testCases, queue, notes, meetings, tmr.st, tmr.tId]} />}
           {view === "dashboard" && !isWorkshop && <Dashboard stats={stats} issues={issues} tests={testCases} files={files} fm={fm} onNav={(v, f) => { setView(v); if (f) setFilterFile(f); }} tfm={tfm} tw={tw} focusWork={focusWork} allSessions={allSessions} notes={notes} todaySessions={todaySessions} projectId={activeProjectId} />}
           {view === "dashboard" && isWorkshop && <WorkshopDashboard meetings={meetings} notes={notes} people={people} onNav={setView} />}
+          {view === "focus" && (
+            <button onClick={() => setView("room")} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", marginBottom: 14, padding: "9px 14px", background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 10, cursor: "pointer", fontFamily: "inherit", fontSize: 13, color: "var(--soft)", textAlign: "left" }}>
+              <span style={{ fontSize: 15 }}>👥</span>
+              <span style={{ flex: 1, minWidth: 0 }}>{fr.room ? <>In <b style={{ color: "var(--text)" }}>{fr.room.name}</b> · {FMT(fr.clock.left)}</> : "Focus with friends"}</span>
+              <span style={{ color: "var(--muted)" }}>{fr.room ? "Back to room →" : "Create a room →"}</span>
+            </button>
+          )}
+          {view === "room" && <RoomView fr={fr} mobile={mobile} tasks={issues.filter(i => !isTaskDone(i.status))} pendingCode={roomInvite} onClearPending={() => setRoomInvite(null)} onBeforeEnter={async () => { if (tmr.st !== "idle") { await savePartial(tmr); setTmr({ st: "idle", left: DUR.work, total: DUR.work, type: "work", done: 0, tType: null, tId: null, startedAt: null, pauseReason: null, pausedAt: null }); } }} />}
           {view === "focus" && <FocusView daySessions={daySessions} dailyGoal={dailyGoal} onDailyGoal={changeDailyGoal} tmr={tmr} taskName={taskName} issues={issues} tests={testCases} start={startTmr} pause={pauseTmr} pauseWith={pauseWithReason} resume={resumeTmr} reset={resetTmr} focusOn={focusOn} tfm={tfm} tw={tw} queue={queue} projectId={activeProjectId} reload={reload} allSessions={allSessions} todaySessions={todaySessions} logManual={logManual} allNotes={notes} mobile={mobile} markDone={markDone} />}
           {view === "issues" && <IssuesView takeOpenId={takeOpenOnMount} issues={fi} files={files} fm={fm} filterType={filterType} setFilterType={setFilterType} filterFile={filterFile} setFilterFile={setFilterFile} filterPriority={filterPriority} setFilterPriority={setFilterPriority} updS={updIS} del={delI} onAdd={() => setModal({ type: "issue" })} onEdit={i => setModal({ type: "issue", edit: i })} links={links} tests={testCases} ulnk={ulnk} openLink={id => setLinkModal({ issueId: id })} focusOn={focusOn} pomCount={pomCount} fmtDue={fmtDue} notes={notes} onViewNote={setViewingNoteId} queue={queue} addToQ={async (t, id) => { await db.addToQueue(activeProjectId, t, id, queue.length); await reload(); }} />}
           {view === "tests" && <TestsView takeOpenId={takeOpenOnMount} tests={ft} files={files} fm={fm} filterFile={filterFile} setFilterFile={setFilterFile} exp={expandedTC} setExp={setExpandedTC} updS={updTS} del={delT} onAdd={() => setModal({ type: "test" })} onEdit={t => setModal({ type: "test", edit: t })} links={links} allIssues={issues} ulnk={ulnk} openLink={id => setLinkModal({ testId: id })} focusOn={focusOn} pomCount={pomCount} fmtDue={fmtDue} notes={notes} onViewNote={setViewingNoteId} queue={queue} addToQ={async (t, id) => { await db.addToQueue(activeProjectId, t, id, queue.length); await reload(); }} />}
@@ -438,6 +459,11 @@ export default function App({ session }) {
           {view === "log" && <FocusLogView allSessions={allSessions} issues={issues} tests={testCases} logManual={logManual} />}
           {view === "assistant" && <AssistantView onChanged={reload} />}
         </div>
+        {fr.room && view !== "room" && view !== "focus" && (
+          <button onClick={() => setView("room")} style={{ position: "fixed", right: 16, bottom: mobile ? 128 : 56, zIndex: 54, display: "flex", alignItems: "center", gap: 8, padding: "7px 12px", background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 999, cursor: "pointer", fontFamily: "inherit", fontSize: 12, color: "var(--soft)" }}>
+            👥 {fr.room.name} <span style={{ fontFamily: "'SF Mono', monospace", color: fr.room.phase === "work" ? SC.work : SC.short_break }}>{FMT(fr.clock.left)}</span>
+          </button>
+        )}
         {/* Music dock */}
         {!meetingFocus && !mobile && <div style={{ background: "var(--side)", borderTop: "1px solid var(--surface)", padding: "4px 20px", flexShrink: 0 }}>
           <MediaPlayer />

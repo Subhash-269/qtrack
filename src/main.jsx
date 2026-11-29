@@ -12,6 +12,8 @@ import OAuthConsent from './OAuthConsent.jsx'
 // GitHub/Google, which return to the site root), remember where to come back to.
 const RETURN_KEY = 'qtrack_oauth_return'
 const isConsent = window.location.pathname.startsWith('/oauth/consent')
+// Focus room invites (/room/<code>) survive the sign-in round trip the same way
+{ const m = window.location.pathname.match(/^\/room\/([a-z0-9]{4,16})\/?$/i); if (m) { try { sessionStorage.setItem('qtrack_room_join', m[1].toLowerCase()) } catch { /* storage blocked */ } } }
 if (isConsent) { try { sessionStorage.setItem(RETURN_KEY, window.location.href) } catch { /* storage blocked */ } }
 
 // After sign-in, go back to a pending consent page (same origin only)
