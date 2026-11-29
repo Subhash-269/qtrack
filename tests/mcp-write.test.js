@@ -386,7 +386,7 @@ describe('replan_day', () => {
     await call('undo', { undo_id: data.undo_id })
     const back = Object.fromEntries((await rows('issues')).map(i => [i.id, i]))
     expect([back[a.id].due_date, back[b.id].due_date, back[c.id].due_date, back[d.id].status]).toEqual([a.due_date, b.due_date, c.due_date, d.status])
-    expect([back[a.id].planned_for, back[b.id].planned_for, back[c.id].planned_for].map(v => v ?? null)).toEqual([null, null, null])
+    expect([back[a.id].planned_for, back[b.id].planned_for, back[c.id].planned_for].map(v => v ?? null)).toEqual([a, b, c].map(x => x.planned_for ?? null))
     expect((await rows('task_queue')).some(q => q.item_id === a.id)).toBe(false)
   })
 })
