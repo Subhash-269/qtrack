@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { supabase } from './supabaseClient'
 
 export default function Auth() {
@@ -8,6 +8,17 @@ export default function Auth() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [message, setMessage] = useState(null)
+  // Which sign-in providers are switched on in Supabase, so we never show a button that errors
+  const [providers, setProviders] = useState({})
+
+  useEffect(() => {
+    const url = import.meta.env.VITE_SUPABASE_URL, key = import.meta.env.VITE_SUPABASE_ANON_KEY
+    if (!url || !key) return
+    fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } })
+      .then(r => (r.ok ? r.json() : null))
+      .then(s => { if (s?.external) setProviders(s.external) })
+      .catch(() => { /* offline: show email sign-in only */ })
+  }, [])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -136,12 +147,12 @@ export default function Auth() {
           <span style={S.line} />
         </div>
 
-        <button style={S.oauthBtn} onClick={handleGitHub}>
-          Continue with GitHub
-        </button>
-        <button style={S.oauthBtn} onClick={handleGoogle}>
+        {providers.google && <button style={S.oauthBtn} onClick={handleGoogle}>
           Continue with Google
-        </button>
+        </button>}
+        {providers.github && <button style={S.oauthBtn} onClick={handleGitHub}>
+          Continue with GitHub
+        </button>}
 
         <a href="/demo" style={{ ...S.oauthBtn, textDecoration: 'none', boxSizing: 'border-box', color: 'var(--purple)', borderColor: 'var(--tint-purple-bd)' }}>
           Try the demo — no sign-up
