@@ -18,14 +18,16 @@ async function applyReplan(items, choice) {
     const to = choice[it.kind + it.id];
     if (!to) continue;
     const isTest = it.kind === "test";
-    const setDue = (d) => (isTest ? db.updateTestCase(it.id, { due_date: d }) : db.updateIssue(it.id, { due_date: d }));
+    const setFields = (f) => (isTest ? db.updateTestCase(it.id, f) : db.updateIssue(it.id, f));
     if (to === "let_go" && !isTest) {
       await db.updateIssueStatus(it.id, "skipped");
       undo.push(() => db.updateIssueStatus(it.id, it.status));
     } else {
-      const due = to === "today" ? ymd(today) : to === "tomorrow" ? ymd(tomorrow) : null;
-      await setDue(due);
-      undo.push(() => setDue(it.due_date || null));
+      // Move the plan; move the deadline only when it has already passed
+      const day = to === "today" ? ymd(today) : to === "tomorrow" ? ymd(tomorrow) : null;
+      const overdue = it.due_date && it.due_date < ymd(today);
+      await setFields({ planned_for: day, ...(overdue ? { due_date: day } : {}) });
+      undo.push(() => setFields({ planned_for: it.planned_for || null, ...(overdue ? { due_date: it.due_date } : {}) }));
       if (to === "today") {
         const q = queues[it.project_id] || (queues[it.project_id] = await db.getQueue(it.project_id));
         if (!q.some(x => x.item_id === it.id)) {

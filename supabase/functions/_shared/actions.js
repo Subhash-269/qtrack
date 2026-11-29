@@ -5,6 +5,7 @@
 // things back the way they were. The caller stores it in mcp_calls.undo.
 
 import { TEST_DONE } from './today.js'
+import { getWeek, getWeekStart, weekOf } from './week.js'
 import { TASK_STATUSES, TASK_STATUS_LABEL, LEGACY_TASK_STATUS, isTaskDone, normalizeTaskStatus } from './status.js'
 
 export const UNDO_WINDOW_MS = 10 * 60 * 1000
@@ -275,10 +276,11 @@ export async function stopFocus(client, userId, { mark_done }, now = Date.now())
 
 // ---------- tasks, queue, notes ----------
 
-async function insertTask(client, userId, { project_id, title, type = 'todo', priority = 'medium', due_date = null }) {
+async function insertTask(client, userId, { project_id, title, type = 'todo', priority = 'medium', due_date = null, planned_for = null }) {
   return one(await client.from('issues').insert({
     user_id: userId, project_id, file_id: null, title, type, priority, description: '',
     estimated_pomodoros: 1, due_date: due_date || null, repo_name: '', branch_name: '', meeting_tag: null, source: 'assistant',
+    ...(planned_for ? { planned_for } : {}),
   }).select().single())
 }
 
@@ -291,9 +293,9 @@ async function queueItem(client, userId, item) {
   return { op: 'delete', table: 'task_queue', id: q.id }
 }
 
-export async function addTask(client, userId, { title, project, type, priority, due_date, queue }) {
+export async function addTask(client, userId, { title, project, type, priority, due_date, planned_for, queue }) {
   const p = await resolveProject(client, userId, project)
-  const t = await insertTask(client, userId, { project_id: p.id, title: title.trim(), type, priority, due_date })
+  const t = await insertTask(client, userId, { project_id: p.id, title: title.trim(), type, priority, due_date, planned_for })
   const undo = [{ op: 'delete', table: 'issues', id: t.id }]
   let queued = false
   if (queue) { const op = await queueItem(client, userId, { ...t, kind: 'issue' }); if (op) { undo.push(op); queued = true } }
@@ -376,7 +378,7 @@ export async function logFocus(client, userId, { task_id, pomodoros = 1, ended_a
 // wont_fix, ...) are still accepted. Moving to done/skipped stamps resolved_at (the app's reports
 // use it); going back to todo/in_progress clears it.
 
-export async function updateTask(client, userId, { task_id, status, priority, due_date, title, type }, now = Date.now()) {
+export async function updateTask(client, userId, { task_id, status, priority, due_date, planned_for, title, type }, now = Date.now()) {
   const task = one(await client.from('issues').select('*').eq('user_id', userId).eq('id', task_id).maybeSingle())
   if (!task) throw new UserError(`No task with id ${task_id}. Use search_tasks to find its id.`)
 
@@ -393,6 +395,7 @@ export async function updateTask(client, userId, { task_id, status, priority, du
   }
   if (priority !== undefined && priority !== task.priority) values.priority = priority
   if (due_date !== undefined && (due_date || null) !== (task.due_date || null)) values.due_date = due_date || null
+  if (planned_for !== undefined && (planned_for || null) !== (task.planned_for || null)) values.planned_for = planned_for || null
   if (title !== undefined && title.trim() && title.trim() !== task.title) values.title = title.trim()
   if (type !== undefined && type !== task.type) values.type = type
 
@@ -403,6 +406,7 @@ export async function updateTask(client, userId, { task_id, status, priority, du
   const before = pick(task, Object.keys(values))
   const label = (k) => k === 'status' ? (after.status === 'done' ? 'marked done' : after.status === 'skipped' ? 'skipped' : `moved to ${TASK_STATUS_LABEL[after.status].toLowerCase()}`)
     : k === 'due_date' ? (after.due_date ? `due ${after.due_date}` : 'no due date')
+    : k === 'planned_for' ? (after.planned_for ? `planned for ${after.planned_for}` : 'not planned')
     : k === 'title' ? `renamed from "${task.title}"`
     : `${k} ${after[k]}`
   return {
@@ -448,9 +452,12 @@ export async function replanDay(client, userId, { moves }, today, now = Date.now
       one(await client.from('issues').update({ status: 'skipped', resolved_at: iso(now) }).eq('id', item.id).eq('user_id', userId))
       undo.push({ op: 'update', table, id: item.id, values: { status: item.status, resolved_at: item.resolved_at ?? null } })
     } else {
-      const due = to === 'today' ? today : to === 'tomorrow' ? addDay(today, 1) : null
-      one(await client.from(table).update({ due_date: due }).eq('id', item.id).eq('user_id', userId))
-      undo.push({ op: 'update', table, id: item.id, values: { due_date: item.due_date ?? null } })
+      // Move the plan; move the deadline only when it has already passed
+      const day = to === 'today' ? today : to === 'tomorrow' ? addDay(today, 1) : null
+      const overdue = item.due_date && item.due_date < today
+      const values = { planned_for: day, ...(overdue ? { due_date: day } : {}) }
+      one(await client.from(table).update(values).eq('id', item.id).eq('user_id', userId))
+      undo.push({ op: 'update', table, id: item.id, values: { planned_for: item.planned_for ?? null, ...(overdue ? { due_date: item.due_date ?? null } : {}) } })
       if (to === 'today') { const q = await queueItem(client, userId, item); if (q) undo.push(q) }
     }
     done.push({ task_id: item.id, title: item.title, to })
@@ -459,6 +466,44 @@ export async function replanDay(client, userId, { moves }, today, now = Date.now
   const parts = [['today', 'today'], ['tomorrow', 'tomorrow'], ['later', 'later'], ['let_go', 'let go']].filter(([k]) => count(k)).map(([k, w]) => `${count(k)} ${w}`)
   return { summary: `Replanned ${done.length}: ${parts.join(', ')}.`, data: { moved: done }, undo }
 }
+
+// Plan many tasks onto days at once (one undo). day = YYYY-MM-DD, or null to unplan.
+export async function planWeek(client, userId, { moves }) {
+  if (!moves?.length) throw new UserError('Nothing to plan: pass at least one { task_id, day }.')
+  const undo = [], done = []
+  for (const { task_id, day } of moves) {
+    if (day && !/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new UserError(`"${day}" isn't a date (YYYY-MM-DD).`)
+    const item = await findItem(client, userId, task_id)
+    const table = item.kind === 'test' ? 'test_cases' : 'issues'
+    if ((item.planned_for || null) === (day || null)) { done.push({ task_id: item.id, title: item.title, day: day || null, changed: false }); continue }
+    one(await client.from(table).update({ planned_for: day || null }).eq('id', item.id).eq('user_id', userId))
+    undo.push({ op: 'update', table, id: item.id, values: { planned_for: item.planned_for ?? null } })
+    done.push({ task_id: item.id, title: item.title, day: day || null, changed: true })
+  }
+  const changed = done.filter(d => d.changed)
+  const days = [...new Set(changed.filter(d => d.day).map(d => d.day))].sort()
+  const unplanned = changed.filter(d => !d.day).length
+  return {
+    summary: `Planned ${changed.length - unplanned} task${changed.length - unplanned === 1 ? '' : 's'}${days.length ? ` across ${days.length} day${days.length === 1 ? '' : 's'} (${days[0]}${days.length > 1 ? ` to ${days.at(-1)}` : ''})` : ''}${unplanned ? `, unplanned ${unplanned}` : ''}.`,
+    data: { moves: done },
+    undo: undo.length ? undo : null,
+  }
+}
+
+// The week for get_week, compacted for an assistant
+export async function weekSummary(client, userId, { date }) {
+  const startsOn = await getWeekStart(client, userId)
+  const w = await getWeek(client, userId, { date, startsOn })
+  const goal = (await client.from('user_settings').select('daily_goal_pomodoros').eq('user_id', userId).maybeSingle()).data?.daily_goal_pomodoros || 8
+  const item = (r) => ({ kind: r.kind === 'issue' ? 'task' : r.kind, id: r.id, title: r.title, project_id: r.project_id, status: r.status, priority: r.priority, estimate: r.estimated_pomodoros ?? null, due_date: r.due_date, planned_for: r.planned_for ?? null })
+  const days = w.days.map(d => ({ date: d.date, planned_pomodoros: d.items.reduce((a, r) => a + (r.estimated_pomodoros || 0), 0), items: d.items.map(item) }))
+  const total = days.reduce((a, d) => a + d.planned_pomodoros, 0)
+  return {
+    summary: `Week ${w.start} to ${w.end}: ${total} pomodoros planned (goal ${goal}/day), ${w.unplanned.length} open tasks not planned, ${w.deadlines.length} deadlines, ${w.meetings.length} meetings.`,
+    data: { start: w.start, end: w.end, week_starts_on: startsOn === 0 ? 'sunday' : 'monday', daily_goal_pomodoros: goal, days, unplanned: w.unplanned.map(item), deadlines: w.deadlines.map(item), meetings: w.meetings.map(m => ({ id: m.id, title: m.title, date: m.meeting_date, start_time: m.start_time })) },
+  }
+}
+export { weekOf }
 
 export async function captureNote(client, userId, { text, project, link_task_id }) {
   let projectId, projectName, linked = null

@@ -3,6 +3,7 @@ import { supabase, isDemo } from "./supabaseClient";
 import * as db from "./storage";
 import TodayView from "./views/TodayView";
 import AssistantView from "./views/AssistantView";
+import WeekView from "./views/WeekView";
 import { TASK_STATUSES, TASK_STATUS_LABEL, isTaskDone, normalizeTaskStatus, taskStatusLabel } from "../supabase/functions/_shared/status.js";
 import Sidebar, { ProjectList, DeleteProjectDialog, ThemePicker } from "./components/Sidebar";
 import { getThemePref, setThemePref } from "./theme";
@@ -89,7 +90,7 @@ function Ring({ size, stroke, timeLeft, totalTime, color }) {
 }
 
 // Tabs that can't be hidden from the sidebar
-const ALWAYS_TABS = ["today", "dashboard"];
+const ALWAYS_TABS = ["today", "week", "dashboard"];
 
 // Phone-width layout switch. Below this width the sidebar becomes a bottom tab bar.
 const MOBILE_QUERY = "(max-width: 640px)";
@@ -129,6 +130,8 @@ export default function App({ session }) {
   const changeTheme = (t) => { setThemePref(t); setTheme(t); };
   const [daySessions, setDaySessions] = useState([]); // today's sessions across all projects (local day)
   const [dailyGoal, setDailyGoalState] = useState(db.DEFAULT_DAILY_GOAL);
+  const [weekStart, setWeekStartState] = useState(1); // 1 Monday, 0 Sunday (saved to the account)
+  const changeWeekStart = async (d) => { const prev = weekStart; setWeekStartState(d); try { await db.setWeekStart(d); } catch (e) { setWeekStartState(prev); alert("Couldn't save the week start: " + (e.message || e)); } };
   const changeDailyGoal = async (n) => { const prev = dailyGoal; setDailyGoalState(n); try { await db.setDailyGoal(n); } catch (e) { setDailyGoalState(prev); alert("Couldn't save the goal: " + (e.message || e)); } };
   const openOnMount = useRef(null); // item id the Tasks / Test cases view opens when it mounts
 
@@ -270,7 +273,7 @@ export default function App({ session }) {
     if (Notification.permission === "default") Notification.requestPermission();
   };
 
-  useEffect(() => { if (!initRef.current) { initRef.current = true; loadProjects(); db.getDailyGoal().then(setDailyGoalState).catch(() => {}); loadDay(); db.getUserProfile().then(p => {
+  useEffect(() => { if (!initRef.current) { initRef.current = true; loadProjects(); db.getDailyGoal().then(setDailyGoalState).catch(() => {}); db.getWeekStart().then(setWeekStartState).catch(() => {}); loadDay(); db.getUserProfile().then(p => {
     setUserTier(p.tier || "free");
     if (p.settings && typeof p.settings === "object") {
       if (p.settings.hiddenTabs) setHiddenTabsMap(p.settings.hiddenTabs);
@@ -312,6 +315,7 @@ export default function App({ session }) {
     { id: "board", l: "Board", ic: "⊟", cnt: cards.length || 0 },
   ] : [
     { id: "today", l: "Today", ic: "☀" },
+    { id: "week", l: "Week", ic: "▤" },
     { id: "dashboard", l: "Dashboard", ic: "⊞" },
     { id: "focus", l: "Focus", ic: "◎", cnt: tmr.st !== "idle" ? "●" : 0 },
     { id: "issues", l: "Tasks", ic: "⚑", cnt: stats.ob + stats.ot },
@@ -400,7 +404,7 @@ export default function App({ session }) {
         tmr={tmr} taskName={taskName}
         projects={projects} activeProjectId={activeProjectId} onSelectProject={setActiveProjectId}
         onRename={renameProject} onRecolor={recolorProject} onArchive={archiveProject} onDelete={setDeletingProject} onNewProject={() => setModal({ type: "project" })}
-        onAssistant={() => setView("assistant")} onTutorial={() => setShowTutorial(true)} onSignOut={() => supabase.auth.signOut()} theme={theme} onTheme={changeTheme}
+        onAssistant={() => setView("assistant")} onTutorial={() => setShowTutorial(true)} onSignOut={() => supabase.auth.signOut()} theme={theme} onTheme={changeTheme} weekStart={weekStart} onWeekStart={changeWeekStart}
         email={session.user.email} isDemo={isDemo} />}
 
       {/* Main */}
@@ -418,6 +422,7 @@ export default function App({ session }) {
           </div>
         </div>
         <div style={{ flex: 1, padding: mobile ? "16px 16px 24px" : "24px 28px", overflowY: "auto", minWidth: 0 }}>
+          {view === "week" && <WeekView projects={projects} activeProjectId={activeProjectId} dailyGoal={dailyGoal} weekStart={weekStart} mobile={mobile} onStart={startFromToday} onOpenItem={openItemInProject} onReload={reload} refreshOn={[issues, testCases, tmr.st]} />}
           {view === "today" && <TodayView projects={projects} activeProjectId={activeProjectId} tmr={tmr} taskName={taskName} onStart={startFromToday} onPause={pauseTmr} onResume={resumeTmr} onDone={markDone} onOpenFocus={() => setView("focus")} onFocusMeeting={focusMeetingFromToday} onAddScribble={async (text) => { await db.createNote(activeProjectId, { content: text, category: "scratch" }); await reload(); }} onOpenItem={openItemInProject} onReload={reload} onQuickStart={quickStart} onKeepGoing={keepGoing} onQuickStop={quickStop} mobile={mobile} refreshOn={[projects, issues, testCases, queue, notes, meetings, tmr.st, tmr.tId]} />}
           {view === "dashboard" && !isWorkshop && <Dashboard stats={stats} issues={issues} tests={testCases} files={files} fm={fm} onNav={(v, f) => { setView(v); if (f) setFilterFile(f); }} tfm={tfm} tw={tw} focusWork={focusWork} allSessions={allSessions} notes={notes} todaySessions={todaySessions} projectId={activeProjectId} />}
           {view === "dashboard" && isWorkshop && <WorkshopDashboard meetings={meetings} notes={notes} people={people} onNav={setView} />}
@@ -476,6 +481,7 @@ export default function App({ session }) {
                   onArchive={archiveProject} onDelete={(p) => { setMoreOpen(false); setDeletingProject(p); }} onNewProject={() => { setModal({ type: "project" }); setMoreOpen(false); }} />
                 <div style={{ fontSize: 10, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.5, margin: "14px 0 6px" }}>Theme</div>
                 <ThemePicker big value={theme} onChange={changeTheme} />
+                <button onClick={() => changeWeekStart(weekStart === 0 ? 1 : 0)} style={{ ...rowBtn, color: "var(--soft)", fontSize: 13, marginTop: 6 }}>▤ Week starts on {weekStart === 0 ? "Sunday" : "Monday"}</button>
                 <div style={{ borderTop: "1px solid var(--line)", marginTop: 8, paddingTop: 4 }}>
                   <button onClick={() => { setShowTutorial(true); setMoreOpen(false); }} style={{ ...rowBtn, color: "var(--muted)", fontSize: 13 }}>? Replay tutorial</button>
                   <button onClick={() => supabase.auth.signOut()} style={{ ...rowBtn, color: "var(--muted)", fontSize: 13 }}>{isDemo ? "Exit demo · sign up" : `Sign out (${session.user.email})`}</button>

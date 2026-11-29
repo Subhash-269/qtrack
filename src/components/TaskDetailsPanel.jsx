@@ -128,7 +128,7 @@ export default function TaskDetailsPanel({ item, projects, inQueue, mobile, focu
           <button title="Close (Esc)" onClick={onClose} style={iconBtn}>✕</button>
         </div>
         <div style={{ fontSize: 16, fontWeight: 500, color: C.text, lineHeight: 1.35, margin: "8px 0 10px", wordBreak: "break-word" }}>{row.title}</div>
-        <div style={{ display: "grid", gridTemplateColumns: isTest ? "repeat(2, minmax(0, 1fr))" : "repeat(3, minmax(0, 1fr))", gap: 6 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 6 }}>
           <label style={field}><span style={fieldLabel}>Status</span>
             <select value={status} onChange={e => save({ status: e.target.value })} style={{ ...control, color: STATUS_COLOR[status] || C.text }}>
               {(isTest ? TEST_STATUSES : TASK_OPTIONS).map(o => <option key={o.value} value={o.value} style={{ color: C.text, background: C.raise }}>{o.label}</option>)}
@@ -141,6 +141,9 @@ export default function TaskDetailsPanel({ item, projects, inQueue, mobile, focu
           </label>}
           <label style={field}><span style={fieldLabel}>{due ? due.text : "Due"}</span>
             <input type="date" value={row.due_date || ""} onChange={e => save({ due_date: e.target.value || null })} style={{ ...control, color: due ? due.color : C.sub }} />
+          </label>
+          <label style={field}><span style={fieldLabel}>{row.planned_for ? "Planned for" : "Plan for"}</span>
+            <input type="date" value={row.planned_for || ""} onChange={e => save({ planned_for: e.target.value || null })} style={{ ...control, color: row.planned_for ? C.blue : C.sub }} />
           </label>
         </div>
       </div>

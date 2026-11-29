@@ -21,6 +21,15 @@ The default screen, across all your projects.
 - **Up next**, **Due today**, today's **meetings**, and quick **scribbles**
 - Click any task to open its **details panel** (a bottom sheet on phones): change status, priority, due date and estimate, tick the checklist, see focus time and links, then Focus, Done, Skip or open it in its project
 
+### ▤ Week
+Plan the week, and each day follows it.
+
+- Give any task a **planned day** (when you'll work on it), separate from its deadline. Drag cards between days, or set *Plan for* in the task panel
+- Each day shows planned pomodoros against your **daily goal**, and turns amber when it's over-full
+- **Not planned** tray sorted by deadline, deadlines marked on their day, meetings shown in place, and **+ Add** under any day
+- Tasks planned for today appear in Today's **Up next**; plans that didn't happen move to **From earlier**
+- Weeks start on **Monday** or **Sunday**, your choice in the account menu
+
 ### ◎ Focus
 A Pomodoro timer that knows what you're working on.
 
@@ -103,6 +112,7 @@ Then run `/mcp`, pick `qtrack`, and approve access. In Claude.ai or Claude Deskt
 | `get_focus_stats`: today or the last 7 days | `update_task`: status, priority, due date, title |
 | `get_timer`: what's running right now | `break_down_task`: write small steps into the checklist |
 | `list_projects` | `replan_day`: move leftovers to today / tomorrow / later / let go |
+| `get_week`: planned days, unplanned tasks, deadlines | `plan_week`: put tasks on days for the week |
 | | `log_focus`: record pomodoros done without the timer |
 | | `archive_project` / `restore_project`, `delete_task`, `undo` |
 
