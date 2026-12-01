@@ -43,6 +43,15 @@ A Pomodoro timer that knows what you're working on.
 - The timer lives on the server, so it survives refreshes and syncs across devices
 - Log past work manually, get break ideas (🏢 office / 🏠 home), and play music from YouTube or Spotify in the bottom dock
 
+### ✎ Journal
+A two-minute morning check-in and a three-minute evening review, in the spirit of the Stoics and the Bhagavad Gita.
+
+- **Morning card on Today:** a quote of the day, *what's in my control today?* (turn a line into a task with one click) and *what might go wrong, and how will I respond?*
+- **Evening review** from 5 pm: *what did I do well, where did I fall short, what will I do better tomorrow?*, next to the tasks you finished, your focus time and a Replan button for leftovers
+- **Journal page:** a calendar of the days you wrote (no streaks), search, and "on this day last month"
+- Quotes from public-domain translations of Marcus Aurelius, Epictetus, Seneca and the Bhagavad Gita. Choose Stoics, Gita or both
+- Private: only you can read it, and the MCP server doesn't expose it
+
 ### 👥 Focus rooms
 Work alongside friends. Create a room from the Focus screen and share the invite link.
 

@@ -38,6 +38,7 @@ const DEFAULTS = {
   meetings: () => ({ attended: false, cancelled: false, meeting_notes: '', rating: 0 }),
   news_cache: () => ({ bookmarked: false, fetched_at: new Date().toISOString() }),
   workshop_people: () => ({ follow_up_done: false }),
+  journal_entries: () => ({ in_control: [], might_go_wrong: '', did_well: '', fell_short: '', do_better: '', updated_at: new Date().toISOString() }),
 }
 const withDefaults = (name, row) => ({ id: uuid(), created_at: new Date().toISOString(), ...(DEFAULTS[name]?.(row) || {}), ...row })
 
@@ -113,7 +114,8 @@ class Query {
       out.forEach(r => Object.assign(r, this.payload))
     } else if (this.op === 'upsert') {
       out = [].concat(this.payload).map(p => {
-        const existing = rows.find(r => r[this.conflict] === p[this.conflict])
+        const keys = this.conflict.split(',').map(k => k.trim())
+        const existing = rows.find(r => keys.every(k => r[k] === p[k]))
         if (existing) return Object.assign(existing, p)
         const row = withDefaults(this.name, p); rows.push(row); return row
       })
