@@ -10,7 +10,7 @@ import { PROJECT_COLORS, projectColor, projectInitials } from "./projectColors";
 // Collapsed, the same three parts fold into an icon rail.
 
 const C = { side: "var(--side)", raise: "var(--surface)", pop: "var(--line2)", menu: "var(--raise2)", line: "var(--line)", dim: "var(--dim)", muted: "var(--muted)", sub: "var(--sub)", soft: "var(--soft)", text: "var(--text)", red: "var(--red)", amber: "var(--amber)", green: "var(--green)", danger: "var(--pink)" };
-const GLOBAL = ["today", "week", "focus"];
+const GLOBAL = ["today", "week", "journal", "focus"];
 const RECENT_KEY = "qtrack_recent_projects";
 const FMT = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 

@@ -3,6 +3,8 @@ import * as db from "../storage";
 import TaskDetailsPanel from "../components/TaskDetailsPanel";
 import FocusChart from "../components/FocusChart";
 import ReplanDialog from "../components/ReplanDialog";
+import { MorningCard, EveningCard } from "../components/JournalCards";
+import { ymdLocal } from "../journal";
 
 // Today: the default screen. What's running, what's next, what's due, today's meetings
 // and quick scribbles, across every project.
@@ -33,14 +35,14 @@ function Ring({ size, stroke, left, total, color }) {
   return (<svg width={size} height={size} style={{ transform: "rotate(-90deg)", flexShrink: 0 }}><circle cx={size / 2} cy={size / 2} r={r} fill="none" style={{ stroke: "var(--line)" }} strokeWidth={stroke} /><circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeDasharray={c} strokeDashoffset={c * (1 - p)} strokeLinecap="round" /></svg>);
 }
 
-export default function TodayView({ projects, activeProjectId, tmr, taskName, onStart, onPause, onResume, onDone, onOpenFocus, onFocusMeeting, onAddScribble, onOpenItem, onReload, onQuickStart, onKeepGoing, onQuickStop, mobile, refreshOn }) {
+export default function TodayView({ projects, activeProjectId, tmr, taskName, onStart, onPause, onResume, onDone, onOpenFocus, onFocusMeeting, onAddScribble, onOpenItem, onReload, onQuickStart, onKeepGoing, onQuickStop, onOpenJournal, mobile, refreshOn }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState(null);
   const [scribble, setScribble] = useState("");
   const [saving, setSaving] = useState(false);
   const [open, setOpen] = useState(null);   // { list: "queue" | "due", item } shown in the details panel
   const [toast, setToast] = useState(null); // { text, undo }
-  const [replanning, setReplanning] = useState(false);
+  const [replanning, setReplanning] = useState(null); // items being replanned
   const [quickAdd, setQuickAdd] = useState(false);
   const [quickText, setQuickText] = useState("");
 
@@ -115,6 +117,13 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
         {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}{multi ? " · all projects" : ""}
       </div>
 
+      {/* Journal: evening review from 5 pm, morning check-in */}
+      {new Date().getHours() >= 17 && <EveningCard date={ymdLocal()} mobile={mobile} leftovers={(data?.planned || []).filter(it => !earlierKeys.has(keyOf(it)))} onReplan={() => setReplanning((data?.planned || []).filter(it => !earlierKeys.has(keyOf(it))))} onOpenJournal={onOpenJournal} />}
+      <MorningCard date={ymdLocal()} onOpenJournal={onOpenJournal} onAddTask={async (t) => {
+        if (!activeProjectId) return false;
+        try { await db.createQuickTask(activeProjectId, t, data?.today || ymdLocal()); changed(); return true; } catch (e) { alert("Couldn't add the task: " + (e.message || e)); return false; }
+      }} />
+
       {/* Now */}
       <div style={{ ...card, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
         {tmr.quickDone && !running ? (<>
@@ -166,7 +175,7 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
       {lists.earlier.length > 0 && (
         <div style={{ ...card, background: "color-mix(in srgb, var(--amber) 6%, var(--surface))", borderColor: "color-mix(in srgb, var(--amber) 22%, var(--surface))" }}>
           <div style={{ ...label, alignItems: "center" }}><span style={{ color: "var(--amber)" }}>From earlier · {earlier.length}</span>
-            <button onClick={() => setReplanning(true)} style={{ ...btn(false), padding: "3px 10px", fontSize: 11.5, textTransform: "none", letterSpacing: 0 }}>Replan</button></div>
+            <button onClick={() => setReplanning(earlier)} style={{ ...btn(false), padding: "3px 10px", fontSize: 11.5, textTransform: "none", letterSpacing: 0 }}>Replan</button></div>
           {lists.earlier.map(it => (<div key={it.kind + it.id} style={rowStyle("earlier", it)}>
             <button title="Start focus" onClick={() => onStart(it.kind, it)} style={iconBtn}>▶</button>
             <span title="Show details" onClick={() => openItem("earlier", it)} style={titleBtn("earlier", it)}>{it.title}</span>
@@ -242,8 +251,8 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
         onStart={(kind, item) => onStart(kind, item)} onQuick={running ? null : (kind, item) => onQuickStart(kind, item)} onFinish={finished} onChanged={changed}
         onOpenInProject={(kind, item) => { setOpen(null); onOpenItem(kind, item); }} />}
 
-      {replanning && <ReplanDialog items={earlier} mobile={mobile} onClose={() => setReplanning(false)}
-        onApplied={({ summary, undo }) => { setReplanning(false); changed(); setToast({ text: `Replanned: ${summary}`, undo: async () => { setToast(null); try { await undo(); changed(); } catch (e) { alert("Couldn't undo: " + (e.message || e)); } } }); }} />}
+      {replanning && <ReplanDialog items={replanning} mobile={mobile} onClose={() => setReplanning(null)}
+        onApplied={({ summary, undo }) => { setReplanning(null); changed(); setToast({ text: `Replanned: ${summary}`, undo: async () => { setToast(null); try { await undo(); changed(); } catch (e) { alert("Couldn't undo: " + (e.message || e)); } } }); }} />}
 
       {toast && <div style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: mobile ? 132 : 56, zIndex: 130, display: "flex", alignItems: "center", gap: 12, background: "var(--raise2)", border: "1px solid var(--dim)", borderRadius: 8, padding: "9px 12px 9px 14px", fontSize: 12, color: "var(--text)", boxShadow: "0 8px 24px rgba(0,0,0,0.4)", maxWidth: "calc(100vw - 32px)" }}>
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{toast.text}</span>

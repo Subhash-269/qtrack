@@ -977,3 +977,62 @@ export async function revokeAssistantGrant(clientId) {
   const { error } = await supabase.auth.oauth.revokeGrant({ clientId })
   if (error) throw error
 }
+
+// ============================================
+// Journal (morning check-in + evening review), private to each person
+// ============================================
+
+export const JOURNAL_FIELDS = ['in_control', 'might_go_wrong', 'did_well', 'fell_short', 'do_better']
+
+export async function getJournalEntry(date) {
+  const user_id = await uid()
+  const { data, error } = await supabase.from('journal_entries').select('*').eq('user_id', user_id).eq('entry_date', date).maybeSingle()
+  if (error) throw error
+  return data
+}
+
+export async function saveJournalEntry(date, patch) {
+  const user_id = await uid()
+  const clean = Object.fromEntries(Object.entries(patch).filter(([k]) => JOURNAL_FIELDS.includes(k)))
+  const { data, error } = await supabase.from('journal_entries')
+    .upsert({ user_id, entry_date: date, ...clean, updated_at: new Date().toISOString() }, { onConflict: 'user_id,entry_date' })
+    .select().single()
+  if (error) throw error
+  return data
+}
+
+// All entries, newest first (a year of writing is a few hundred small rows)
+export async function getJournalEntries() {
+  const user_id = await uid()
+  const { data, error } = await supabase.from('journal_entries').select('*').eq('user_id', user_id).order('entry_date', { ascending: false }).limit(1000)
+  if (error) throw error
+  return data || []
+}
+
+// The evening review's "Your day": tasks finished today and focus time, across projects
+export async function getDayReview(startISO, endISO) {
+  const user_id = await uid()
+  const [{ data: done, error }, sessions] = await Promise.all([
+    supabase.from('issues').select('id, title, project_id, status, resolved_at').eq('user_id', user_id).gte('resolved_at', startISO).lt('resolved_at', endISO),
+    getFocusSessionsBetween(startISO, endISO),
+  ])
+  if (error) throw error
+  const focus = (sessions || []).filter(s => s.session_type === 'work' && !['waiting', 'interrupted', 'meeting'].includes(s.subtype))
+  return {
+    done: (done || []).filter(r => r.status === 'done'),
+    focusSeconds: focus.reduce((a, s) => a + (s.duration_seconds || 0), 0),
+    pomodoros: focus.filter(s => s.duration_seconds >= 20 * 60).length,
+  }
+}
+
+export async function getQuoteSource() {
+  const user_id = await uid()
+  const { data, error } = await supabase.from('user_settings').select('quote_source').eq('user_id', user_id).maybeSingle()
+  if (error) return 'mixed'
+  return ['stoic', 'gita', 'mixed'].includes(data?.quote_source) ? data.quote_source : 'mixed'
+}
+export async function setQuoteSource(source) {
+  const user_id = await uid()
+  const { error } = await supabase.from('user_settings').upsert({ user_id, quote_source: source, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+  if (error) throw error
+}

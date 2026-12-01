@@ -214,6 +214,14 @@ Table is (n+1) × (W+1) → **O(nW)** pseudo-polynomial.` })
 ! Email Marco for the Postgres slides
 ! Try partial indexes on the cache table` })
 
+  // A few days of journal, so the Journal page has something to show
+  const j = (k, r) => T.journal_entries.push({ user_id, entry_date: day(-k), in_control: [], might_go_wrong: '', did_well: '', fell_short: '', do_better: '', created_at: at(k, 21), updated_at: at(k, 21), ...r })
+  T.journal_entries = []
+  j(1, { in_control: ['Fix the UTC bug in the hourly forecast', 'Answer the API review comments'], might_go_wrong: 'Review drags on. I will timebox it to one pomodoro.', did_well: 'Found the UTC bug in twenty minutes.', fell_short: 'Checked email between every pomodoro.', do_better: 'Email at lunch and at five, not in between.' })
+  j(3, { in_control: ['Write tests for the cache layer'], did_well: 'Tests written, two real bugs found.', do_better: 'Start with the hardest task before lunch.' })
+  j(6, { did_well: 'Took the long break instead of skipping it.', fell_short: 'Started late.', do_better: 'Plan tomorrow tonight.' })
+  j(10, { in_control: ['Ship the city search fix'], might_go_wrong: 'Accented names break again. I will add a test for São Paulo first.' })
+
   return T
 }
 
