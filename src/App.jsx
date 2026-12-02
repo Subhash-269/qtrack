@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, Fragment } from "react";
+import NavIcon from "./components/NavIcon";
 import { supabase, isDemo } from "./supabaseClient";
 import * as db from "./storage";
 import TodayView from "./views/TodayView";
@@ -522,7 +523,7 @@ export default function App({ session }) {
             {[...tabs, { id: "__more", l: "More", ic: "⋯" }].map(t => {
               const on = t.id === "__more" ? (moreOpen || !inTabs) : view === t.id && !moreOpen;
               return (<button key={t.id} onClick={() => t.id === "__more" ? setMoreOpen(!moreOpen) : go(t.id)} style={{ flex: 1, padding: "8px 0 10px", border: "none", background: "transparent", color: on ? "var(--text)" : "var(--muted)", cursor: "pointer", display: "flex", flexDirection: "column", alignItems: "center", gap: 2, fontSize: 10 }}>
-                <span style={{ fontSize: 16, lineHeight: 1.2 }}>{t.ic}</span>{t.l}
+                <span style={{ height: 20, display: "grid", placeItems: "center" }}><NavIcon id={t.id} size={19} fallback={t.ic} /></span>{t.l}
               </button>);
             })}
           </div>
@@ -530,7 +531,7 @@ export default function App({ session }) {
             <div onClick={() => setMoreOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 54, background: "rgba(0,0,0,0.55)" }}>
               <div onClick={e => e.stopPropagation()} style={{ position: "absolute", left: 0, right: 0, bottom: 0, maxHeight: "80vh", overflowY: "auto", background: "var(--side)", borderTop: "1px solid var(--line)", borderRadius: "18px 18px 0 0", padding: "10px 20px 84px" }}>
                 <div style={{ width: 36, height: 4, borderRadius: 2, background: "var(--line)", margin: "0 auto 12px" }} />
-                {rest.map(n => (<button key={n.id} onClick={() => go(n.id)} style={{ ...rowBtn, color: view === n.id ? "var(--text)" : "var(--soft)" }}><span style={{ width: 20, textAlign: "center", opacity: 0.7 }}>{n.ic}</span><span style={{ flex: 1 }}>{n.l}</span>{n.cnt ? <span style={{ fontSize: 10, color: "var(--sub)" }}>{n.cnt}</span> : null}</button>))}
+                {rest.map(n => (<button key={n.id} onClick={() => go(n.id)} style={{ ...rowBtn, color: view === n.id ? "var(--text)" : "var(--soft)" }}><span style={{ width: 20, display: "grid", placeItems: "center", opacity: 0.75 }}><NavIcon id={n.id} fallback={n.ic} /></span><span style={{ flex: 1 }}>{n.l}</span>{n.cnt ? <span style={{ fontSize: 10, color: "var(--sub)" }}>{n.cnt}</span> : null}</button>))}
                 <button onClick={() => go("assistant")} style={{ ...rowBtn, color: view === "assistant" ? "var(--text)" : "var(--soft)" }}><span style={{ width: 20, textAlign: "center", opacity: 0.7 }}>✦</span><span style={{ flex: 1 }}>Assistant access</span></button>
                 <div style={{ fontSize: 10, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.5, margin: "14px 0 6px" }}>Projects</div>
                 <ProjectList big autoFocus={false} projects={projects} activeProjectId={activeProjectId}
