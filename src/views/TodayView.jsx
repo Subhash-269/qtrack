@@ -35,7 +35,7 @@ function Ring({ size, stroke, left, total, color }) {
   return (<svg width={size} height={size} style={{ transform: "rotate(-90deg)", flexShrink: 0 }}><circle cx={size / 2} cy={size / 2} r={r} fill="none" style={{ stroke: "var(--line)" }} strokeWidth={stroke} /><circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeDasharray={c} strokeDashoffset={c * (1 - p)} strokeLinecap="round" /></svg>);
 }
 
-export default function TodayView({ projects, activeProjectId, tmr, taskName, onStart, onPause, onResume, onDone, onOpenFocus, onFocusMeeting, onAddScribble, onOpenItem, onReload, onQuickStart, onKeepGoing, onQuickStop, onOpenJournal, onOpenMeeting, quoteSource, mobile, refreshOn }) {
+export default function TodayView({ projects, activeProjectId, tmr, taskName, onStart, onPause, onResume, onDone, onOpenFocus, onFocusMeeting, onAddScribble, onOpenItem, onReload, onQuickStart, onKeepGoing, onQuickStop, onProjectAdded, onOpenJournal, onOpenMeeting, quoteSource, showJournal = true, mobile, refreshOn }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState(null);
   const [scribble, setScribble] = useState("");
@@ -120,8 +120,9 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
   // Quick add: a task in the active project, planned for today
   const addQuick = async () => {
     const t = quickText.trim(); setQuickText(""); setQuickAdd(false);
-    if (!t || !activeProjectId) return;
-    try { await db.createQuickTask(activeProjectId, t, data?.today || null); changed(); } catch (e) { alert("Couldn't add the task: " + (e.message || e)); }
+    if (!t) return;
+    // Quick adds go to the Inbox; move them to a project later
+    try { const inbox = await db.ensureInbox(); if (!projects.some(p => p.id === inbox.id)) onProjectAdded?.(inbox); await db.createQuickTask(inbox.id, t, data?.today || null); changed(); } catch (e) { alert("Couldn't add the task: " + (e.message || e)); }
   };
   const finished = (row, status, prev) => {
     setOpen(null); changed();
@@ -158,11 +159,10 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
       </div>
 
       {/* Journal: evening review from 5 pm, morning check-in */}
-      {new Date().getHours() >= 17 && <EveningCard date={ymdLocal()} source={quoteSource} mobile={mobile} leftovers={(data?.planned || []).filter(it => !earlierKeys.has(keyOf(it)))} onReplan={() => setReplanning((data?.planned || []).filter(it => !earlierKeys.has(keyOf(it))))} onOpenJournal={onOpenJournal} />}
-      <MorningCard date={ymdLocal()} source={quoteSource} onOpenJournal={onOpenJournal} onAddTask={async (t) => {
-        if (!activeProjectId) return false;
-        try { await db.createQuickTask(activeProjectId, t, data?.today || ymdLocal()); changed(); return true; } catch (e) { alert("Couldn't add the task: " + (e.message || e)); return false; }
-      }} />
+      {showJournal && new Date().getHours() >= 17 && <EveningCard date={ymdLocal()} source={quoteSource} mobile={mobile} leftovers={(data?.planned || []).filter(it => !earlierKeys.has(keyOf(it)))} onReplan={() => setReplanning((data?.planned || []).filter(it => !earlierKeys.has(keyOf(it))))} onOpenJournal={onOpenJournal} />}
+      {showJournal && <MorningCard date={ymdLocal()} source={quoteSource} onOpenJournal={onOpenJournal} onAddTask={async (t) => {
+        try { const inbox = await db.ensureInbox(); if (!projects.some(p => p.id === inbox.id)) onProjectAdded?.(inbox); await db.createQuickTask(inbox.id, t, data?.today || ymdLocal()); changed(); return true; } catch (e) { alert("Couldn't add the task: " + (e.message || e)); return false; }
+      }} />}
 
       {/* Now */}
       <div style={{ ...card, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
@@ -232,7 +232,7 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
             <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>{upNext.length || ""}
               <button onClick={() => setQuickAdd(v => !v)} title="Add a task for today" style={{ ...iconBtn, width: "auto", padding: "0 7px", fontSize: 11, textTransform: "none", letterSpacing: 0 }}>+ Task</button></span></div>
           {quickAdd && <input autoFocus value={quickText} onChange={e => setQuickText(e.target.value)} onKeyDown={e => { if (e.key === "Enter") addQuick(); if (e.key === "Escape") { setQuickAdd(false); setQuickText(""); } }} onBlur={addQuick}
-            placeholder={`New task for today in ${pname[activeProjectId] || "this project"}…`} style={{ width: "100%", boxSizing: "border-box", padding: "7px 10px", borderRadius: 6, fontSize: 12, background: "var(--bg)", color: "var(--text)", border: "1px solid var(--dim)", outline: "none", margin: "2px 0 4px", fontFamily: "inherit" }} />}
+            placeholder="New task for today (goes to your Inbox)…" style={{ width: "100%", boxSizing: "border-box", padding: "7px 10px", borderRadius: 6, fontSize: 12, background: "var(--bg)", color: "var(--text)", border: "1px solid var(--dim)", outline: "none", margin: "2px 0 4px", fontFamily: "inherit" }} />}
           {!data ? <Empty>Loading…</Empty> : upNext.length === 0 ? <Empty>Nothing lined up. Plan tasks for today in Week, or add one here.</Empty> :
             lists.queue.map(item => {
               const isNow = running && tmr.tId === item.id;

@@ -10,10 +10,11 @@ import RoomView from "./views/RoomView";
 import JournalView from "./views/JournalView";
 import useFocusRoom from "./useFocusRoom";
 import { afterWork, lastFocusEnd } from "./pomodoroCycle";
-import { QUOTE_SOURCES } from "./quotes";
 import { unseenNews, markNewsSeen } from "./whatsNew";
+import SettingsView from "./views/SettingsView";
+import { isShown, normalizePrefs, fromLegacy, emptyPrefs } from "./navPrefs";
 import { TASK_STATUSES, TASK_STATUS_LABEL, isTaskDone, normalizeTaskStatus, taskStatusLabel } from "../supabase/functions/_shared/status.js";
-import Sidebar, { ProjectList, DeleteProjectDialog, ThemePicker } from "./components/Sidebar";
+import Sidebar, { ProjectList, DeleteProjectDialog } from "./components/Sidebar";
 import { getThemePref, setThemePref } from "./theme";
 
 const SHORT_DATE = (d) => { if (!d) return "—"; const dt = new Date(d); const diff = Date.now() - dt.getTime(); if (diff < 60000) return "just now"; if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`; if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`; return dt.toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
@@ -98,7 +99,6 @@ function Ring({ size, stroke, timeLeft, totalTime, color }) {
 }
 
 // Tabs that can't be hidden from the sidebar
-const ALWAYS_TABS = ["today", "week", "journal", "dashboard"];
 
 // Phone-width layout switch. Below this width the sidebar becomes a bottom tab bar.
 const MOBILE_QUERY = "(max-width: 640px)";
@@ -113,17 +113,10 @@ const MOBILE_CSS = `.qt-mobile [style*="grid-template-columns: 1fr 1fr"], .qt-mo
 export default function App({ session }) {
   const [projects, setProjects] = useState([]); const [files, setFiles] = useState([]); const [issues, setIssues] = useState([]); const [testCases, setTestCases] = useState([]); const [links, setLinks] = useState([]); const [activeProjectId, setActiveProjectId] = useState(null);
   const [view, setView] = useState(() => { try { return sessionStorage.getItem("qtrack_room_join") ? "room" : "today"; } catch { return "today"; } }); const [modal, setModal] = useState(null); const [linkModal, setLinkModal] = useState(null); const [sb, setSb] = useState(() => { try { return localStorage.getItem("qtrack_sb") !== "0"; } catch { return true; } });
-  const [hiddenTabsMap, setHiddenTabsMap] = useState(() => { try { return JSON.parse(localStorage.getItem("qtrack_hidden_tabs_v2") || "{}"); } catch { return {}; } });
-  const hiddenTabs = hiddenTabsMap[activeProjectId] || [];
-  const toggleTab = (id) => {
-    const cur = hiddenTabsMap[activeProjectId] || [];
-    const nt = cur.includes(id) ? cur.filter(t => t !== id) : [...cur, id];
-    const updated = { ...hiddenTabsMap, [activeProjectId]: nt };
-    setHiddenTabsMap(updated);
-    try { localStorage.setItem("qtrack_hidden_tabs_v2", JSON.stringify(updated)); } catch {}
-    let dashConfig = {}; try { dashConfig = JSON.parse(localStorage.getItem("qtrack_dash_config_v2") || "{}"); } catch {}
-    db.saveUserSettings({ hiddenTabs: updated, dashConfig }).catch(() => {});
-  };
+  // Sidebar show/hide (Settings > Sidebar), saved to the account
+  const [navPrefs, setNavPrefsState] = useState({ hidden: [], projects: {} });
+  const changeNavPrefs = async (next) => { const prev = navPrefs; setNavPrefsState(next); try { await db.setNavPrefs(next); } catch (e) { setNavPrefsState(prev); alert("Couldn't save: " + (e.message || e)); } };
+  const shown = (id) => isShown(navPrefs, id, activeProjectId);
   const [filterType, setFilterType] = useState("all"); const [filterFile, setFilterFile] = useState("all"); const [filterPriority, setFilterPriority] = useState("all"); const [searchQ, setSearchQ] = useState(""); const [expandedTC, setExpandedTC] = useState(null);
   const [loading, setLoading] = useState(true); const [todaySessions, setTodaySessions] = useState([]); const [allSessions, setAllSessions] = useState([]);
   const [tmr, setTmr] = useState({ st: "idle", left: DUR.work, total: DUR.work, type: "work", done: 0, tType: null, tId: null, startedAt: null, pauseReason: null, pausedAt: null });
@@ -310,15 +303,20 @@ export default function App({ session }) {
     if (Notification.permission === "default") Notification.requestPermission();
   };
 
-  useEffect(() => { if (!initRef.current) { initRef.current = true; loadProjects(); db.getDailyGoal().then(setDailyGoalState).catch(() => {}); db.getWeekStart().then(setWeekStartState).catch(() => {}); db.getQuoteSource().then(setQuoteSourceState).catch(() => {}); loadDay(); db.getUserProfile().then(p => {
+  useEffect(() => { if (!initRef.current) { initRef.current = true; loadProjects(); db.getDailyGoal().then(setDailyGoalState).catch(() => {}); db.getWeekStart().then(setWeekStartState).catch(() => {}); db.getQuoteSource().then(setQuoteSourceState).catch(() => {});
+    db.getNavPrefs().then(saved => {
+      if (saved) { setNavPrefsState(normalizePrefs(saved)); return; }
+      let legacy = {}; try { legacy = JSON.parse(localStorage.getItem("qtrack_hidden_tabs_v2") || "{}"); } catch { /* storage blocked */ }
+      const moved = fromLegacy(legacy); setNavPrefsState(moved);
+      if (Object.keys(moved.projects).length) db.setNavPrefs(moved).catch(() => {});
+    }).catch(() => {}); loadDay(); db.getUserProfile().then(p => {
     if (p.settings && typeof p.settings === "object") {
-      if (p.settings.hiddenTabs) setHiddenTabsMap(p.settings.hiddenTabs);
       if (p.settings.dashConfig) try { localStorage.setItem("qtrack_dash_config_v2", JSON.stringify(p.settings.dashConfig)); } catch {}
     }
   }).catch(() => {}); } }, []);
   useEffect(() => { if (activeProjectId) { loadData(activeProjectId); loadToday(); } }, [activeProjectId]);
 
-  async function loadProjects() { setLoading(true); try { const p = await db.getProjects(); setProjects(p); if (p.length > 0) setActiveProjectId((p.find(x => x.id === timerPidRef.current) || p.find(x => !x.archived_at) || p[0]).id); else { const n = await db.createProject("My first project"); setProjects([n]); setActiveProjectId(n.id); } } catch (e) { console.error(e); } setLoading(false); }
+  async function loadProjects() { setLoading(true); try { const p = await db.getProjects(); setProjects(p); if (p.length > 0) setActiveProjectId((p.find(x => x.id === timerPidRef.current) || p.find(x => !x.archived_at) || p[0]).id); else { const n = await db.createProject("Inbox"); setProjects([n]); setActiveProjectId(n.id); const d = emptyPrefs(); setNavPrefsState(d); db.setNavPrefs(d).catch(() => {}); } } catch (e) { console.error(e); } setLoading(false); }
   async function loadData(pid) { try { const [f, i, t] = await Promise.all([db.getFiles(pid), db.getIssues(pid), db.getTestCases(pid)]); setFiles(f); setIssues(i); setTestCases(t); try { setLinks(await db.getLinks(pid)); } catch { setLinks([]); } try { setNotes(await db.getNotes(pid)); } catch { setNotes([]); } try { const [co, ca] = await Promise.all([db.getColumns(pid), db.getCards(pid)]); setColumns(co); setCards(ca); } catch { setColumns([]); setCards([]); } try { setQueue(await db.getQueue(pid)); } catch { setQueue([]); } try { setMeetings(await db.getMeetings(pid)); } catch { setMeetings([]); } try { setPeople(await db.getPeople(pid)); } catch { setPeople([]); } try { setNewsCache(await db.getNewsCache(pid)); } catch { setNewsCache([]); } } catch (e) { console.error(e); } }
   async function loadDay() { const start = new Date(); start.setHours(0, 0, 0, 0); try { setDaySessions(await db.getFocusSessionsBetween(start.toISOString(), new Date(start.getTime() + 86400000).toISOString())); } catch { setDaySessions([]); } }
   async function loadToday() { loadDay(); if (!activeProjectId) return; try { setTodaySessions(await db.getTodaySessions(activeProjectId)); } catch { setTodaySessions([]); } try { setAllSessions(await db.getAllSessions(activeProjectId)); } catch { setAllSessions([]); } }
@@ -434,13 +432,12 @@ export default function App({ session }) {
       {/* Sidebar — fixed (src/components/Sidebar.jsx) */}
       {!mobile && <Sidebar
         sb={sb} onToggle={() => { const v = !sb; setSb(v); try { localStorage.setItem("qtrack_sb", v ? "1" : "0"); } catch { /* storage blocked */ } }}
-        nav={nav.filter(n => ALWAYS_TABS.includes(n.id) || !hiddenTabs.includes(n.id))} hideableNav={nav.filter(n => !ALWAYS_TABS.includes(n.id))}
-        hiddenTabs={hiddenTabs} onToggleTab={toggleTab}
+        nav={nav.filter(n => shown(n.id))} onSettings={() => setView("settings")}
         view={view} onNav={(id) => { setView(id); setSearchQ(""); setFilterType("all"); setFilterFile("all"); setFilterPriority("all"); }}
         tmr={tmr} taskName={taskName}
         projects={projects} activeProjectId={activeProjectId} onSelectProject={setActiveProjectId}
         onRename={renameProject} onRecolor={recolorProject} onArchive={archiveProject} onDelete={setDeletingProject} onNewProject={() => setModal({ type: "project" })}
-        onAssistant={() => setView("assistant")} onTutorial={() => setShowTutorial(true)} onSignOut={() => supabase.auth.signOut()} theme={theme} onTheme={changeTheme} weekStart={weekStart} onWeekStart={changeWeekStart} quoteSource={quoteSource} onQuoteSource={changeQuoteSource}
+        onAssistant={() => setView("assistant")} onTutorial={() => setShowTutorial(true)} onSignOut={() => supabase.auth.signOut()}
         email={session.user.email} isDemo={isDemo} />}
 
       {/* Main */}
@@ -448,7 +445,7 @@ export default function App({ session }) {
         <div style={{ padding: mobile ? "12px 16px" : "12px 28px", borderBottom: "1px solid var(--line)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
             {!sb && !mobile && <button onClick={() => setSb(true)} style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer", fontSize: 16 }}>☰</button>}
-            <span style={{ fontSize: mobile ? 17 : 16, fontWeight: mobile ? 600 : 500 }}>{view === "log" ? "Focus log" : view === "assistant" ? "Assistant access" : view === "room" ? "Focus room" : nav.find(n => n.id === view)?.l || ""}</span>
+            <span style={{ fontSize: mobile ? 17 : 16, fontWeight: mobile ? 600 : 500 }}>{view === "log" ? "Focus log" : view === "assistant" ? "Assistant access" : view === "room" ? "Focus room" : view === "settings" ? "Settings" : nav.find(n => n.id === view)?.l || ""}</span>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             {(view === "issues" || view === "tests") && <Input value={searchQ} onChange={setSearchQ} placeholder="Search..." style={{ width: mobile ? 120 : 180, fontSize: 12 }} />}
@@ -466,18 +463,20 @@ export default function App({ session }) {
             </div>
           )}
           {view === "week" && <WeekView onOpenMeeting={setOpenMeetingId} projects={projects} activeProjectId={activeProjectId} dailyGoal={dailyGoal} weekStart={weekStart} mobile={mobile} onStart={startFromToday} onOpenItem={openItemInProject} onReload={reload} refreshOn={[issues, testCases, tmr.st]} />}
-          {view === "today" && <TodayView projects={projects} activeProjectId={activeProjectId} tmr={tmr} taskName={taskName} onStart={startFromToday} onPause={pauseTmr} onResume={resumeTmr} onDone={markDone} onOpenFocus={() => setView("focus")} onFocusMeeting={focusMeetingFromToday} onAddScribble={async (text) => { await db.createNote(activeProjectId, { content: text, category: "scratch" }); await reload(); }} onOpenItem={openItemInProject} onReload={reload} onQuickStart={quickStart} onKeepGoing={keepGoing} onQuickStop={quickStop} onOpenJournal={() => setView("journal")} onOpenMeeting={setOpenMeetingId} quoteSource={quoteSource} mobile={mobile} refreshOn={[projects, issues, testCases, queue, notes, meetings, tmr.st, tmr.tId]} />}
+          {view === "today" && <TodayView projects={projects} activeProjectId={activeProjectId} tmr={tmr} taskName={taskName} onStart={startFromToday} onPause={pauseTmr} onResume={resumeTmr} onDone={markDone} onOpenFocus={() => setView("focus")} onFocusMeeting={focusMeetingFromToday} onAddScribble={async (text) => { await db.createNote(activeProjectId, { content: text, category: "scratch" }); await reload(); }} onOpenItem={openItemInProject} onReload={reload} onQuickStart={quickStart} onKeepGoing={keepGoing} onQuickStop={quickStop} onProjectAdded={(p) => setProjects(ps => [...ps, p])} onOpenJournal={() => setView("journal")} onOpenMeeting={setOpenMeetingId} quoteSource={quoteSource} showJournal={shown("journal")} mobile={mobile} refreshOn={[projects, issues, testCases, queue, notes, meetings, tmr.st, tmr.tId]} />}
           {view === "dashboard" && !isWorkshop && <Dashboard stats={stats} issues={issues} tests={testCases} files={files} fm={fm} onNav={(v, f) => { setView(v); if (f) setFilterFile(f); }} tfm={tfm} tw={tw} focusWork={focusWork} allSessions={allSessions} notes={notes} todaySessions={todaySessions} projectId={activeProjectId} />}
           {view === "dashboard" && isWorkshop && <WorkshopDashboard meetings={meetings} notes={notes} people={people} onNav={setView} />}
-          {view === "focus" && (
+          {view === "focus" && shown("rooms") && (
             <button onClick={() => setView("room")} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", marginBottom: 14, padding: "9px 14px", background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 10, cursor: "pointer", fontFamily: "inherit", fontSize: 13, color: "var(--soft)", textAlign: "left" }}>
               <span style={{ fontSize: 15 }}>👥</span>
               <span style={{ flex: 1, minWidth: 0 }}>{fr.room ? <>In <b style={{ color: "var(--text)" }}>{fr.room.name}</b> · {FMT(fr.clock.left)}</> : "Focus with friends"}</span>
               <span style={{ color: "var(--muted)" }}>{fr.room ? "Back to room →" : "Create a room →"}</span>
             </button>
           )}
+          {view === "settings" && <SettingsView mobile={mobile} theme={theme} onTheme={changeTheme} weekStart={weekStart} onWeekStart={changeWeekStart} dailyGoal={dailyGoal} onDailyGoal={changeDailyGoal} quoteSource={quoteSource} onQuoteSource={changeQuoteSource}
+            navPrefs={navPrefs} onNavPrefs={changeNavPrefs} projects={projects} onAssistant={() => setView("assistant")} onTutorial={() => setShowTutorial(true)} onSignOut={() => supabase.auth.signOut()} email={session.user.email} isDemo={isDemo} />}
           {view === "journal" && <JournalView mobile={mobile} quoteSource={quoteSource} />}
-          {view === "room" && <RoomView fr={fr} mobile={mobile} tasks={issues.filter(i => !isTaskDone(i.status))} pendingCode={roomInvite} onClearPending={() => setRoomInvite(null)} onBeforeEnter={async () => { if (tmr.st !== "idle") { await savePartial(tmr); setTmr({ st: "idle", left: DUR.work, total: DUR.work, type: "work", done: 0, tType: null, tId: null, startedAt: null, pauseReason: null, pausedAt: null }); } }} />}
+          {view === "room" && <RoomView fr={fr} mobile={mobile} projects={projects} tasks={issues.filter(i => !isTaskDone(i.status))} pendingCode={roomInvite} onClearPending={() => setRoomInvite(null)} onBeforeEnter={async () => { if (tmr.st !== "idle") { await savePartial(tmr); setTmr({ st: "idle", left: DUR.work, total: DUR.work, type: "work", done: 0, tType: null, tId: null, startedAt: null, pauseReason: null, pausedAt: null }); } }} />}
           {view === "focus" && <FocusView daySessions={daySessions} dailyGoal={dailyGoal} onDailyGoal={changeDailyGoal} tmr={tmr} taskName={taskName} issues={issues} tests={testCases} start={startTmr} pause={pauseTmr} pauseWith={pauseWithReason} resume={resumeTmr} reset={resetTmr} focusOn={focusOn} tfm={tfm} tw={tw} queue={queue} projectId={activeProjectId} reload={reload} allSessions={allSessions} todaySessions={todaySessions} logManual={logManual} allNotes={notes} mobile={mobile} markDone={markDone} />}
           {view === "issues" && <IssuesView takeOpenId={takeOpenOnMount} issues={fi} files={files} fm={fm} filterType={filterType} setFilterType={setFilterType} filterFile={filterFile} setFilterFile={setFilterFile} filterPriority={filterPriority} setFilterPriority={setFilterPriority} updS={updIS} del={delI} onAdd={() => setModal({ type: "issue" })} onEdit={i => setModal({ type: "issue", edit: i })} links={links} tests={testCases} ulnk={ulnk} openLink={id => setLinkModal({ issueId: id })} focusOn={focusOn} pomCount={pomCount} fmtDue={fmtDue} notes={notes} onViewNote={setViewingNoteId} queue={queue} addToQ={async (t, id) => { await db.addToQueue(activeProjectId, t, id, queue.length); await reload(); }} />}
           {view === "tests" && <TestsView takeOpenId={takeOpenOnMount} tests={ft} files={files} fm={fm} filterFile={filterFile} setFilterFile={setFilterFile} exp={expandedTC} setExp={setExpandedTC} updS={updTS} del={delT} onAdd={() => setModal({ type: "test" })} onEdit={t => setModal({ type: "test", edit: t })} links={links} allIssues={issues} ulnk={ulnk} openLink={id => setLinkModal({ testId: id })} focusOn={focusOn} pomCount={pomCount} fmtDue={fmtDue} notes={notes} onViewNote={setViewingNoteId} queue={queue} addToQ={async (t, id) => { await db.addToQueue(activeProjectId, t, id, queue.length); await reload(); }} />}
@@ -509,7 +508,7 @@ export default function App({ session }) {
           : [{ id: "today", l: "Today", ic: "☀" }, { id: "focus", l: "Focus", ic: "◎" }, { id: "log", l: "Log", ic: "◷" }, { id: "issues", l: "Tasks", ic: "☑" }];
         const go = (id) => { setView(id); setSearchQ(""); setFilterType("all"); setFilterFile("all"); setFilterPriority("all"); setMoreOpen(false); };
         const inTabs = tabs.some(t => t.id === view);
-        const rest = nav.filter(n => !tabs.some(t => t.id === n.id) && (ALWAYS_TABS.includes(n.id) || !hiddenTabs.includes(n.id)));
+        const rest = nav.filter(n => !tabs.some(t => t.id === n.id) && shown(n.id));
         const rowBtn = { display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "11px 4px", border: "none", background: "transparent", fontSize: 14, textAlign: "left", cursor: "pointer" };
         return (<>
           {tmr.st !== "idle" && view !== "focus" && view !== "today" && (
@@ -537,10 +536,7 @@ export default function App({ session }) {
                 <ProjectList big autoFocus={false} projects={projects} activeProjectId={activeProjectId}
                   onSelect={(id) => { setActiveProjectId(id); setMoreOpen(false); }} onRename={renameProject} onRecolor={recolorProject}
                   onArchive={archiveProject} onDelete={(p) => { setMoreOpen(false); setDeletingProject(p); }} onNewProject={() => { setModal({ type: "project" }); setMoreOpen(false); }} />
-                <div style={{ fontSize: 10, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.5, margin: "14px 0 6px" }}>Theme</div>
-                <ThemePicker big value={theme} onChange={changeTheme} />
-                <button onClick={() => changeWeekStart(weekStart === 0 ? 1 : 0)} style={{ ...rowBtn, color: "var(--soft)", fontSize: 13, marginTop: 6 }}>▤ Week starts on {weekStart === 0 ? "Sunday" : "Monday"}</button>
-                <button onClick={() => changeQuoteSource(QUOTE_SOURCES[(QUOTE_SOURCES.findIndex(q => q.value === quoteSource) + 1) % QUOTE_SOURCES.length].value)} style={{ ...rowBtn, color: "var(--soft)", fontSize: 13 }}>✎ Journal quotes · {QUOTE_SOURCES.find(q => q.value === quoteSource)?.label}</button>
+                <button onClick={() => go("settings")} style={{ ...rowBtn, color: "var(--soft)", fontSize: 13, marginTop: 10 }}>⚙ Settings <span style={{ color: "var(--muted)", fontSize: 12 }}>theme, week, journal, sidebar</span></button>
                 <div style={{ borderTop: "1px solid var(--line)", marginTop: 8, paddingTop: 4 }}>
                   <button onClick={() => { setShowTutorial(true); setMoreOpen(false); }} style={{ ...rowBtn, color: "var(--muted)", fontSize: 13 }}>? Replay tutorial</button>
                   <button onClick={() => supabase.auth.signOut()} style={{ ...rowBtn, color: "var(--muted)", fontSize: 13 }}>{isDemo ? "Exit demo · sign up" : `Sign out (${session.user.email})`}</button>

@@ -295,7 +295,7 @@ async function queueItem(client, userId, item) {
 
 export async function addTask(client, userId, { title, project, type, priority, due_date, planned_for, queue, meeting_id }) {
   const meeting = meeting_id ? await meetingById(client, userId, meeting_id) : null
-  const p = meeting && !project ? (await projects(client, userId, { includeArchived: true })).find(x => x.id === meeting.project_id) || await resolveProject(client, userId) : await resolveProject(client, userId, project)
+  const p = meeting && !project ? (await projects(client, userId, { includeArchived: true })).find(x => x.id === meeting.project_id) || await inboxProject(client, userId) : project ? await resolveProject(client, userId, project) : await inboxProject(client, userId)
   let t = await insertTask(client, userId, { project_id: p.id, title: title.trim(), type, priority, due_date, planned_for })
   if (meeting) {
     const sid = meeting.series_id || (await ensureSeries(client, userId, meeting.project_id, meeting.title)).id
@@ -749,6 +749,13 @@ export async function saveNews(client, userId, { project, articles = [], topics,
 // ---------- meeting series ----------
 // Occurrences with the same title in the same project belong to one series. Tasks and notes link to
 // the series (meeting_series_id), so they follow a repeating meeting and survive renames.
+
+// Inbox: where tasks go when no project is named. Created the first time it's needed.
+export async function inboxProject(client, userId) {
+  const found = (await projects(client, userId)).find(p => p.name.trim().toLowerCase() === 'inbox')
+  if (found) return found
+  return one(await client.from('projects').insert({ user_id: userId, name: 'Inbox', type: 'project' }).select().single())
+}
 
 export async function ensureSeries(client, userId, projectId, title) {
   const t = title.trim()

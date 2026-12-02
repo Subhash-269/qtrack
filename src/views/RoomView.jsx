@@ -1,6 +1,7 @@
 // Focus room screen: create or join a room, then one shared timer, who is here, reactions,
 // and a one-line check-in at each break.
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import * as db from '../storage'
 import { PHASE_LABEL, REACTIONS, inviteUrl } from '../rooms'
 
 const PHASE_COLOR = { work: '#E24B4A', short_break: '#5DCAA5', long_break: '#378ADD' }
@@ -26,11 +27,14 @@ function Avatar({ name, color }) {
   return <span style={{ width: 32, height: 32, borderRadius: '50%', flex: 'none', display: 'grid', placeItems: 'center', fontSize: 12, fontWeight: 600, background: 'var(--bg)', border: `2px solid ${color || 'var(--line)'}`, color: 'var(--text)' }}>{(name || '?').trim().charAt(0).toUpperCase()}</span>
 }
 
-function TaskPicker({ tasks, me, setMe, id }) {
+// Open tasks from every project, grouped by project (not just the one open in the sidebar)
+function TaskPicker({ tasks, projects = [], me, setMe, id }) {
+  const name = Object.fromEntries(projects.map(p => [p.id, p.name]))
+  const groups = [...new Set(tasks.map(t => t.project_id))].map(pid => ({ pid, items: tasks.filter(t => t.project_id === pid) }))
   return (
     <select id={id} value={me.task?.id || ''} onChange={e => { const t = tasks.find(x => x.id === e.target.value); setMe({ task: t ? { id: t.id, title: t.title, project_id: t.project_id } : null }) }} style={field}>
       <option value="">No task, just focusing</option>
-      {tasks.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
+      {groups.map(g => <optgroup key={g.pid} label={name[g.pid] || 'Other'}>{g.items.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</optgroup>)}
     </select>
   )
 }
@@ -44,8 +48,35 @@ function ShareToggle({ me, setMe }) {
   )
 }
 
+// Your task's steps, right in the room (only you see them; the room sees your task name if shared)
+const parseList = (v) => { try { const a = Array.isArray(v) ? v : JSON.parse(v || '[]'); return Array.isArray(a) ? a : [] } catch { return [] } }
+function TaskSteps({ taskId }) {
+  const [list, setList] = useState(null)
+  const [text, setText] = useState('')
+  useEffect(() => {
+    let live = true
+    db.getTaskScratch('issue', taskId).then(r => { if (live) setList(parseList(r.scratch_checklist)) }).catch(() => { if (live) setList([]) })
+    return () => { live = false }
+  }, [taskId])
+  if (!list) return null
+  const save = async (next) => { const prev = list; setList(next); try { await db.updateIssue(taskId, { scratch_checklist: next }) } catch (e) { setList(prev); alert("Couldn't save the step: " + (e.message || e)) } }
+  const add = () => { const t = text.trim(); if (!t) return; setText(''); save([...list, { text: t, done: false }]) }
+  const done = list.filter(c => c.done).length
+  return (
+    <div style={{ width: '100%', maxWidth: 300, display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <span style={{ ...label, marginBottom: 0 }}>Steps{list.length ? ` · ${done} of ${list.length}` : ''}</span>
+      {list.map((c, i) => (
+        <label key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: c.done ? 'var(--muted)' : 'var(--text)', textDecoration: c.done ? 'line-through' : 'none', cursor: 'pointer' }}>
+          <input type="checkbox" checked={!!c.done} onChange={() => save(list.map((x, j) => j === i ? { ...x, done: !x.done } : x))} style={{ accentColor: 'var(--green)' }} />{c.text}
+        </label>
+      ))}
+      <input id="room-step" value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add() }} placeholder="Add a step, Enter saves" maxLength={200} style={{ ...field, padding: '6px 9px', fontSize: 12.5 }} />
+    </div>
+  )
+}
+
 // Not in a room yet: create one, or join from an invite
-function Lobby({ fr, tasks, pendingCode, onClearPending, onBeforeEnter }) {
+function Lobby({ fr, tasks, projects, pendingCode, onClearPending, onBeforeEnter }) {
   const [name, setName] = useState('')
   const [code, setCode] = useState(pendingCode || '')
   const joining = !!pendingCode
@@ -61,7 +92,7 @@ function Lobby({ fr, tasks, pendingCode, onClearPending, onBeforeEnter }) {
       <div style={{ ...card, padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
         {!joining && <div><label style={label} htmlFor="room-name">Room name</label><input id="room-name" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Thesis crew" maxLength={60} style={field} /></div>}
         <div><label style={label} htmlFor="room-me">Your name in the room</label><input id="room-me" value={fr.me.name} onChange={e => fr.setMe({ name: e.target.value.slice(0, 40) })} style={field} /></div>
-        <div><label style={label} htmlFor="room-task">Working on</label><TaskPicker id="room-task" tasks={tasks} me={fr.me} setMe={fr.setMe} /></div>
+        <div><label style={label} htmlFor="room-task">Working on</label><TaskPicker id="room-task" tasks={tasks} projects={projects} me={fr.me} setMe={fr.setMe} /></div>
         <ShareToggle me={fr.me} setMe={fr.setMe} />
         {joining
           ? <button disabled={fr.busy} onClick={() => enter(() => fr.join(pendingCode))} style={{ ...primary, padding: 11 }}>Join room</button>
@@ -80,13 +111,16 @@ function Lobby({ fr, tasks, pendingCode, onClearPending, onBeforeEnter }) {
   )
 }
 
-export default function RoomView({ fr, tasks, pendingCode, onClearPending, onBeforeEnter, mobile }) {
+export default function RoomView({ fr, tasks: projectTasks, projects, pendingCode, onClearPending, onBeforeEnter, mobile }) {
+  const [allTasks, setAllTasks] = useState(null)
+  useEffect(() => { db.getOpenTasks().then(setAllTasks).catch(() => setAllTasks(null)) }, [])
+  const tasks = allTasks || projectTasks
   const [copied, setCopied] = useState(false)
   const [note, setNote] = useState('')
   const [confirmLeave, setConfirmLeave] = useState(false)
   const { room, clock, people, me } = fr
 
-  if (!room) return <Lobby fr={fr} tasks={tasks} pendingCode={pendingCode} onClearPending={onClearPending} onBeforeEnter={onBeforeEnter} />
+  if (!room) return <Lobby fr={fr} tasks={tasks} projects={projects} pendingCode={pendingCode} onClearPending={onClearPending} onBeforeEnter={onBeforeEnter} />
 
   const color = PHASE_COLOR[room.phase]
   const onBreak = room.phase !== 'work'
@@ -107,9 +141,10 @@ export default function RoomView({ fr, tasks, pendingCode, onClearPending, onBef
       </div>
       <div style={{ width: '100%', maxWidth: 300, display: 'flex', flexDirection: 'column', gap: 8 }}>
         <label style={{ ...label, marginBottom: 0 }} htmlFor="room-task-live">You're working on</label>
-        <TaskPicker id="room-task-live" tasks={tasks} me={me} setMe={fr.setMe} />
+        <TaskPicker id="room-task-live" tasks={tasks} projects={projects} me={me} setMe={fr.setMe} />
         <ShareToggle me={me} setMe={fr.setMe} />
       </div>
+      {me.task && <TaskSteps key={me.task.id} taskId={me.task.id} />}
       {fr.canControl
         ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
             {room.state === 'running'

@@ -1,6 +1,5 @@
 import { THEMES, swatch } from "../theme";
 import NavIcon from "./NavIcon";
-import { QUOTE_SOURCES } from "../quotes";
 import { useState, useEffect, useRef } from "react";
 import * as db from "../storage";
 import { PROJECT_COLORS, projectColor, projectInitials } from "./projectColors";
@@ -49,7 +48,7 @@ export function ProjectList({ projects, activeProjectId, onSelect, onRename, onR
 
   useEffect(() => { db.getOpenTaskCounts().then(setCounts).catch(() => {}); }, []);
 
-  const live = projects.filter(p => !p.archived_at);
+  const live = projects.filter(p => !p.archived_at).sort((a, b) => (b.name.trim().toLowerCase() === "inbox") - (a.name.trim().toLowerCase() === "inbox")); // Inbox first
   const archived = projects.filter(p => p.archived_at);
   const needle = q.trim().toLowerCase();
   const recentList = [activeProjectId, ...recent].filter((id, i, a) => id && a.indexOf(id) === i).map(id => live.find(p => p.id === id)).filter(Boolean).slice(0, 3);
@@ -195,11 +194,9 @@ export function DeleteProjectDialog({ project, canDelete, onCancel, onArchive, o
 // ---------- sidebar ----------
 
 export default function Sidebar(props) {
-  const { sb, onToggle, nav, hideableNav, hiddenTabs, onToggleTab, view, onNav, tmr, taskName, projects, activeProjectId, onSelectProject, onRename, onRecolor, onArchive, onDelete, onNewProject, onAssistant, onTutorial, onSignOut, email, isDemo, theme, onTheme, weekStart, onWeekStart, quoteSource, onQuoteSource } = props;
+  const { sb, onToggle, nav, onSettings, view, onNav, tmr, taskName, projects, activeProjectId, onSelectProject, onRename, onRecolor, onArchive, onDelete, onNewProject, onAssistant, onTutorial, onSignOut, email, isDemo} = props;
   const [switcher, setSwitcher] = useState(null);   // anchor rect while the project switcher is open
   const [account, setAccount] = useState(null);     // anchor rect while the account menu is open
-  const [showViews, setShowViews] = useState(false);
-  const [showThemes, setShowThemes] = useState(false);
   const projBtn = useRef(null);
 
   const active = projects.find(p => p.id === activeProjectId);
@@ -278,7 +275,7 @@ export default function Sidebar(props) {
 
       {/* 3. Account */}
       <div style={{ borderTop: `1px solid ${C.line}`, padding: sb ? 10 : "10px 6px" }}>
-        <button onClick={(e) => { setShowViews(false); setAccount(account ? null : e.currentTarget.getBoundingClientRect()); }} title={sb ? undefined : email} aria-haspopup="menu"
+        <button onClick={(e) => { setAccount(account ? null : e.currentTarget.getBoundingClientRect()); }} title={sb ? undefined : email} aria-haspopup="menu"
           style={{ ...rowBase, padding: sb ? "7px 8px" : "6px 0", justifyContent: sb ? "flex-start" : "center", background: account ? C.line : "transparent", color: C.soft }}>
           <span style={{ width: 22, height: 22, borderRadius: "50%", background: "var(--tint-purple-bd)", color: "var(--purple)", fontSize: 11, fontWeight: 600, display: "grid", placeItems: "center", flexShrink: 0 }}>{(name[0] || "?").toUpperCase()}</span>
           {sb && <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{isDemo ? "Demo" : name}</span>}
@@ -301,19 +298,7 @@ export default function Sidebar(props) {
         <div role="menu" style={{ position: "fixed", zIndex: 91, ...(sb ? { left: account.left, width: account.width } : { left: account.right + 8, width: 220 }), bottom: sb ? window.innerHeight - account.top + 6 : window.innerHeight - account.bottom, maxHeight: "70vh", overflowY: "auto", background: C.menu, border: `1px solid ${C.dim}`, borderRadius: 10, boxShadow: "0 8px 24px rgba(0,0,0,.6)", padding: 5 }}>
           <div style={{ fontSize: 10.5, color: C.muted, padding: "4px 8px 2px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{isDemo ? "Demo mode · sample data" : email}</div>
           <Sep />
-          <MenuItem icon="⚙" onClick={() => setShowViews(!showViews)}>Show / hide views {showViews ? "▾" : "▸"}</MenuItem>
-          {showViews && <div style={{ padding: "2px 8px 6px 30px" }}>
-            {hideableNav.map(n => (
-              <label key={n.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "3px 0", fontSize: 12, color: hiddenTabs.includes(n.id) ? C.dim : C.soft, cursor: "pointer" }}>
-                <input type="checkbox" checked={!hiddenTabs.includes(n.id)} onChange={() => onToggleTab(n.id)} style={{ cursor: "pointer" }} />
-                <span style={{ opacity: 0.75, width: 16, display: "inline-grid", placeItems: "center" }}><NavIcon id={n.id} size={14} fallback={n.ic} /></span>{n.l}
-              </label>
-            ))}
-          </div>}
-          <MenuItem icon="◐" onClick={() => setShowThemes(!showThemes)}>Theme · {THEMES.find(t => t.id === theme)?.label} {showThemes ? "▾" : "▸"}</MenuItem>
-          {showThemes && <div style={{ padding: "2px 4px 6px 22px" }}><ThemePicker value={theme} onChange={onTheme} /></div>}
-          <MenuItem icon="▤" onClick={() => onWeekStart(weekStart === 0 ? 1 : 0)}>Week starts on · {weekStart === 0 ? "Sunday" : "Monday"}</MenuItem>
-          {onQuoteSource && <MenuItem icon="✎" onClick={() => onQuoteSource(QUOTE_SOURCES[(QUOTE_SOURCES.findIndex(s => s.value === quoteSource) + 1) % QUOTE_SOURCES.length].value)}>Journal quotes · {QUOTE_SOURCES.find(s => s.value === quoteSource)?.label || "Stoics + Gita"}</MenuItem>}
+          <MenuItem icon="⚙" onClick={() => { setAccount(null); onSettings(); }}>Settings</MenuItem>
           <MenuItem icon="✦" onClick={() => { setAccount(null); onAssistant(); }}>Assistant access</MenuItem>
           <MenuItem icon="?" onClick={() => { setAccount(null); onTutorial(); }}>Replay tutorial</MenuItem>
           <Sep />
