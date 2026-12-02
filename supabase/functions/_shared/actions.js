@@ -293,14 +293,20 @@ async function queueItem(client, userId, item) {
   return { op: 'delete', table: 'task_queue', id: q.id }
 }
 
-export async function addTask(client, userId, { title, project, type, priority, due_date, planned_for, queue }) {
-  const p = await resolveProject(client, userId, project)
-  const t = await insertTask(client, userId, { project_id: p.id, title: title.trim(), type, priority, due_date, planned_for })
+export async function addTask(client, userId, { title, project, type, priority, due_date, planned_for, queue, meeting_id }) {
+  const meeting = meeting_id ? await meetingById(client, userId, meeting_id) : null
+  const p = meeting && !project ? (await projects(client, userId, { includeArchived: true })).find(x => x.id === meeting.project_id) || await resolveProject(client, userId) : await resolveProject(client, userId, project)
+  let t = await insertTask(client, userId, { project_id: p.id, title: title.trim(), type, priority, due_date, planned_for })
+  if (meeting) {
+    const sid = meeting.series_id || (await ensureSeries(client, userId, meeting.project_id, meeting.title)).id
+    if (!meeting.series_id) one(await client.from('meetings').update({ series_id: sid }).eq('id', meeting.id).eq('user_id', userId))
+    t = one(await client.from('issues').update({ meeting_series_id: sid }).eq('id', t.id).eq('user_id', userId).select().single())
+  }
   const undo = [{ op: 'delete', table: 'issues', id: t.id }]
   let queued = false
   if (queue) { const op = await queueItem(client, userId, { ...t, kind: 'issue' }); if (op) { undo.push(op); queued = true } }
   return {
-    summary: `Added task "${t.title}" to ${p.name}${queued ? ' and queued it' : ''}.`,
+    summary: `Added task "${t.title}" to ${p.name}${meeting ? ` as an action item of "${meeting.title}"` : ''}${queued ? ' and queued it' : ''}.`,
     data: { task_id: t.id, title: t.title, project: p.name, type: t.type, priority: t.priority, due_date: t.due_date, queued },
     undo,
   }
@@ -621,7 +627,8 @@ export async function addMeeting(client, userId, { title, date, start, end, proj
   const same = many(await client.from('meetings').select('*').eq('user_id', userId).eq('meeting_date', date)).find(m => m.title.trim().toLowerCase() === title.trim().toLowerCase() && hm(m.start_time) === start && !m.cancelled)
   if (same) return { summary: `"${same.title}" is already on ${date} at ${start}.`, data: { ...meetingOut(same), already_there: true }, undo: null }
   const overlap = await clashes(client, userId, date, start, end)
-  const m = one(await client.from('meetings').insert({ user_id: userId, project_id: p.id, title: title.trim(), meeting_date: date, start_time: start, end_time: end, speaker: '', track: '', meeting_notes: notes?.trim() || '' }).select().single())
+  const series = await ensureSeries(client, userId, p.id, title)
+  const m = one(await client.from('meetings').insert({ user_id: userId, project_id: p.id, series_id: series.id, title: title.trim(), meeting_date: date, start_time: start, end_time: end, speaker: '', track: '', meeting_notes: notes?.trim() || '' }).select().single())
   return {
     summary: `Added "${m.title}" on ${date}, ${start}–${end}, in ${p.name}.${overlap.length ? ` It overlaps ${overlap.map(o => `"${o.title}" (${hm(o.start_time)}–${hm(o.end_time)})`).join(', ')}.` : ''}`,
     data: { ...meetingOut(m), project: p.name, overlaps: overlap.map(o => o.title) },
@@ -631,6 +638,23 @@ export async function addMeeting(client, userId, { title, date, start, end, proj
 
 export async function updateMeeting(client, userId, { meeting_id, title, date, start, end, cancelled, attended, notes, add_note }) {
   const m = await meetingById(client, userId, meeting_id)
+  // A new title renames the whole series (every occurrence), so links and history stay together
+  if (title !== undefined && title.trim() && m.series_id && title.trim() !== m.title) {
+    const series = one(await client.from('meeting_series').select('*').eq('id', m.series_id).eq('user_id', userId).maybeSingle())
+    const occ = many(await client.from('meetings').select('id, title').eq('user_id', userId).eq('series_id', m.series_id))
+    one(await client.from('meeting_series').update({ title: title.trim() }).eq('id', m.series_id).eq('user_id', userId))
+    one(await client.from('meetings').update({ title: title.trim() }).eq('series_id', m.series_id).eq('user_id', userId))
+    // Keep the old title tags on linked tasks and notes in step (the link itself is the series id)
+    const tagged = []
+    for (const table of ['issues', 'test_cases', 'notes']) {
+      const rows = many(await client.from(table).select('id, meeting_tag').eq('user_id', userId).eq('meeting_series_id', m.series_id))
+      if (rows.length) one(await client.from(table).update({ meeting_tag: JSON.stringify([title.trim()]) }).in('id', rows.map(r => r.id)).eq('user_id', userId))
+      tagged.push(...rows.map(r => ({ op: 'update', table, id: r.id, values: { meeting_tag: r.meeting_tag } })))
+    }
+    const rest = await updateMeeting(client, userId, { meeting_id, date, start, end, cancelled, attended, notes, add_note })
+    const undo = [...tagged, ...occ.map(o => ({ op: 'update', table: 'meetings', id: o.id, values: { title: o.title } })), { op: 'update', table: 'meeting_series', id: m.series_id, values: { title: series?.title ?? m.title } }, ...(rest.undo || [])]
+    return { ...rest, summary: `Renamed "${m.title}" to "${title.trim()}" (${occ.length} meeting${occ.length === 1 ? '' : 's'} in the series).${rest.data.changed?.length ? ' ' + rest.summary : ''}`, data: { ...rest.data, title: title.trim(), renamed_series: occ.length }, undo }
+  }
   checkTimes(date, start, end)
   const values = {}
   if (title !== undefined) { if (!title.trim()) throw new UserError("The title can't be empty."); values.title = title.trim() }
@@ -719,5 +743,40 @@ export async function saveNews(client, userId, { project, articles = [], topics,
     summary: `Saved ${saved.length} article${saved.length === 1 ? '' : 's'} to ${p.name}'s News${skipped ? ` (${skipped} skipped: already there or no valid link)` : ''}.${topicNote}`,
     data: { project: p.name, saved: saved.length, skipped, articles: saved.map(s => ({ title: s.title, url: s.url, source: s.source })) },
     undo: undo.length ? undo : null,
+  }
+}
+
+// ---------- meeting series ----------
+// Occurrences with the same title in the same project belong to one series. Tasks and notes link to
+// the series (meeting_series_id), so they follow a repeating meeting and survive renames.
+
+export async function ensureSeries(client, userId, projectId, title) {
+  const t = title.trim()
+  const found = many(await client.from('meeting_series').select('*').eq('user_id', userId)).find(s => (s.project_id || null) === (projectId || null) && s.title.trim().toLowerCase() === t.toLowerCase())
+  if (found) return found
+  return one(await client.from('meeting_series').insert({ user_id: userId, project_id: projectId || null, title: t }).select().single())
+}
+
+// One meeting with everything around it: its notes, the series' action items and linked notes,
+// and notes from earlier occurrences
+export async function getMeeting(client, userId, { meeting_id }) {
+  const m = await meetingById(client, userId, meeting_id)
+  const out = { ...meetingOut(m), series_id: m.series_id || null, project_id: m.project_id }
+  if (!m.series_id) return { summary: `"${m.title}" on ${m.meeting_date}.`, data: { ...out, action_items: [], earlier: [], linked_notes: [] } }
+  const [items, notes, others] = await Promise.all([
+    client.from('issues').select('id, title, status, due_date, planned_for').eq('user_id', userId).eq('meeting_series_id', m.series_id).then(many),
+    client.from('notes').select('id, title, content, created_at').eq('user_id', userId).eq('meeting_series_id', m.series_id).then(many),
+    client.from('meetings').select('id, meeting_date, start_time, meeting_notes, cancelled').eq('user_id', userId).eq('series_id', m.series_id).then(many),
+  ])
+  const earlier = others.filter(o => o.id !== m.id && o.meeting_date < m.meeting_date && (o.meeting_notes || '').trim()).sort((a, b) => b.meeting_date.localeCompare(a.meeting_date)).slice(0, 5)
+  const open = items.filter(i => !isTaskDone(i.status))
+  return {
+    summary: `"${m.title}" on ${m.meeting_date}: ${open.length} open action item${open.length === 1 ? '' : 's'}, ${earlier.length} earlier meeting${earlier.length === 1 ? '' : 's'} with notes.`,
+    data: {
+      ...out,
+      action_items: items.map(i => ({ task_id: i.id, title: i.title, status: normalizeTaskStatus(i.status), done: isTaskDone(i.status), due_date: i.due_date })),
+      earlier: earlier.map(o => ({ meeting_id: o.id, date: o.meeting_date, notes: o.meeting_notes })),
+      linked_notes: notes.map(n => ({ title: n.title, content: (n.content || '').slice(0, 2000) })),
+    },
   }
 }

@@ -6,7 +6,7 @@ import { dayBounds, getToday, searchTasks, getFocusStats } from '../_shared/toda
 import {
   UserError, WRITE_LIMIT_PER_HOUR, getTimer, startFocus, pauseFocus, resumeFocus, stopFocus,
   addTask, addToQueue, captureNote, deleteTask, updateTask, logFocus, replanDay, breakDownTask, planWeek, weekSummary, undoCall, writesAllowed, writesInLastHour,
-  listProjects, setProjectArchived, listMeetings, addMeeting, updateMeeting, deleteMeeting, getNewsTopics, saveNews,
+  listProjects, setProjectArchived, listMeetings, addMeeting, updateMeeting, deleteMeeting, getNewsTopics, saveNews, getMeeting,
 } from '../_shared/actions.js'
 
 const tzField = (z) => z.string().optional().describe('IANA timezone of the user, e.g. "America/New_York". Defaults to UTC. Decides what "today" means.')
@@ -153,7 +153,7 @@ export const TOOLS = {
   add_task: {
     scope: 'write',
     title: 'Add task',
-    description: 'Create a task in a project. Without a project it goes to the one used most recently. Set queue to put it in "Up next".',
+    description: 'Create a task in a project. Without a project it goes to the one used most recently. Set queue to put it in "Up next". Pass meeting_id to make it an action item of a meeting (it goes to that meeting’s project unless you name one).',
     input: (z) => ({
       title: z.string().min(1).max(200),
       project: z.string().optional().describe('Project name (or part of it)'),
@@ -162,6 +162,7 @@ export const TOOLS = {
       due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('YYYY-MM-DD, the deadline'),
       planned_for: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('YYYY-MM-DD, the day to work on it'),
       queue: z.boolean().optional().describe('Also add it to the queue'),
+      meeting_id: z.string().optional().describe('Make it an action item of this meeting (from list_meetings or get_today); it then shows on the meeting page'),
     }),
     run: ({ client, userId }, args) => addTask(client, userId, args),
   },
@@ -281,6 +282,14 @@ export const TOOLS = {
     },
   },
 
+  get_meeting: {
+    scope: 'read',
+    title: 'Meeting details',
+    description: 'One meeting with its notes, the action items (tasks) of its series, notes linked to the series, and notes from up to 5 earlier meetings in the series. Use it to answer "what did we decide last time?" or before adding notes.',
+    input: (z) => ({ meeting_id: z.string() }),
+    run: ({ client, userId }, args) => getMeeting(client, userId, args),
+  },
+
   add_meeting: {
     scope: 'write',
     title: 'Add meeting',
@@ -299,7 +308,7 @@ export const TOOLS = {
   update_meeting: {
     scope: 'write',
     title: 'Update meeting',
-    description: 'Change a meeting by meeting_id (from list_meetings or get_today): rename, move (date, start, end), cancel or un-cancel, mark attended, replace its notes, or add_note to append a line to them. Only the fields you pass change. Undo puts the old values back.',
+    description: 'Change a meeting by meeting_id (from list_meetings or get_today): rename (renames every meeting in its series), move (date, start, end), cancel or un-cancel, mark attended, replace its notes, or add_note to append a line to them. Only the fields you pass change. Undo puts the old values back.',
     input: (z) => ({
       meeting_id: z.string(),
       title: z.string().min(1).max(200).optional(),

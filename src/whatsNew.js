@@ -1,6 +1,6 @@
 // "What's new" notes shown once at the top of the app. Newest first. Keep each to one short line.
 export const WHATS_NEW = [
-  { id: '2026-12-03', items: ['News is now free for everyone. Ask Claude to find news for your topics and it appears there.'] },
+  { id: '2026-12-03', items: ['Click a meeting to open its page: notes, action items and notes from earlier meetings.', 'The Week view now counts meeting time, so busy days show less room.', 'News is now free for everyone. Ask Claude to find news for your topics and it appears there.'] },
   { id: '2026-12-02', items: [
     'Drag ⋮⋮ to reorder Up next on Today.',
     'Long breaks now come only after 4 pomodoros in a row.',

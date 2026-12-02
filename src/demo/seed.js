@@ -214,6 +214,17 @@ Table is (n+1) × (W+1) → **O(nW)** pseudo-polynomial.` })
 ! Email Marco for the Postgres slides
 ! Try partial indexes on the cache table` })
 
+  // Meetings with the same title in a project form a series; tasks link to the series
+  T.meeting_series = []
+  for (const m of T.meetings) {
+    let ser = T.meeting_series.find(x => x.project_id === m.project_id && x.title.toLowerCase() === m.title.toLowerCase())
+    if (!ser) { ser = { id: id('meeting_series'), user_id, project_id: m.project_id, title: m.title, created_at: at(14) }; T.meeting_series.push(ser) }
+    m.series_id = ser.id
+  }
+  const sync = T.meeting_series.find(x => x.title === 'Sprint sync')
+  const hourly = T.issues.find(i => /hourly/i.test(i.title) && i.status !== 'done')
+  if (sync && hourly) hourly.meeting_series_id = sync.id
+
   // A few days of journal, so the Journal page has something to show
   const j = (k, r) => T.journal_entries.push({ user_id, entry_date: day(-k), in_control: [], might_go_wrong: '', did_well: '', fell_short: '', do_better: '', created_at: at(k, 21), updated_at: at(k, 21), ...r })
   T.journal_entries = []

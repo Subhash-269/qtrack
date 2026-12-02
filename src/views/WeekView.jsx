@@ -22,7 +22,7 @@ const card = { background: "var(--raise2)", border: "1px solid var(--line)", bor
 const meta = { display: "flex", alignItems: "center", gap: 5, fontSize: 10.5, color: "var(--muted)", minWidth: 0 };
 const btn = { border: "1px solid var(--dim)", borderRadius: 6, padding: "3px 10px", fontSize: 12, color: "var(--soft)", background: "transparent", cursor: "pointer", fontFamily: "inherit" };
 
-export default function WeekView({ projects, activeProjectId, dailyGoal, weekStart, mobile, onStart, onOpenItem, onReload, refreshOn }) {
+export default function WeekView({ onOpenMeeting, projects, activeProjectId, dailyGoal, weekStart, mobile, onStart, onOpenItem, onReload, refreshOn }) {
   const today = localYmd();
   const [anchor, setAnchor] = useState(today);
   const [data, setData] = useState(null);
@@ -113,7 +113,7 @@ export default function WeekView({ projects, activeProjectId, dailyGoal, weekSta
         <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "'SF Mono', monospace", fontSize: 10.5, color: overBy > 0 ? "var(--amber)" : "var(--muted)" }}>
           <span>{planned} of {room}{meetP > 0 ? " free" : ""}</span><span>{overBy > 0 ? `over by ${overBy}` : doneN ? `${doneN} done` : ""}</span>
         </div>
-        {meets.map(m => <span key={m.id} style={{ fontSize: 10.5, color: "var(--purple)", background: "var(--tint-purple-bg)", border: "1px solid var(--tint-purple-bd)", borderRadius: 5, padding: "3px 6px" }}>◎ {fmtTime(m.start_time)} {m.title}</span>)}
+        {meets.map(m => <span key={m.id} role="button" tabIndex={0} onClick={() => onOpenMeeting?.(m.id)} onKeyDown={e => { if (e.key === "Enter") onOpenMeeting?.(m.id); }} style={{ cursor: "pointer", fontSize: 10.5, color: "var(--purple)", background: "var(--tint-purple-bg)", border: "1px solid var(--tint-purple-bd)", borderRadius: 5, padding: "3px 6px" }}>◎ {fmtTime(m.start_time)} {m.title}</span>)}
         {d.items.map(cardEl)}
         {addBox(d.date)}
         {dues.length > 0 && <div style={{ marginTop: "auto", borderTop: "1px dashed var(--line)", paddingTop: 5, display: "flex", flexDirection: "column", gap: 2 }}>

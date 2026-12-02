@@ -35,7 +35,7 @@ function Ring({ size, stroke, left, total, color }) {
   return (<svg width={size} height={size} style={{ transform: "rotate(-90deg)", flexShrink: 0 }}><circle cx={size / 2} cy={size / 2} r={r} fill="none" style={{ stroke: "var(--line)" }} strokeWidth={stroke} /><circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeDasharray={c} strokeDashoffset={c * (1 - p)} strokeLinecap="round" /></svg>);
 }
 
-export default function TodayView({ projects, activeProjectId, tmr, taskName, onStart, onPause, onResume, onDone, onOpenFocus, onFocusMeeting, onAddScribble, onOpenItem, onReload, onQuickStart, onKeepGoing, onQuickStop, onOpenJournal, quoteSource, mobile, refreshOn }) {
+export default function TodayView({ projects, activeProjectId, tmr, taskName, onStart, onPause, onResume, onDone, onOpenFocus, onFocusMeeting, onAddScribble, onOpenItem, onReload, onQuickStart, onKeepGoing, onQuickStop, onOpenJournal, onOpenMeeting, quoteSource, mobile, refreshOn }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState(null);
   const [scribble, setScribble] = useState("");
@@ -268,7 +268,7 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
           {!data ? <Empty>Loading…</Empty> : data.meetings.length === 0 ? <Empty>No meetings today.</Empty> :
             data.meetings.map(m => (<div key={m.id} style={{ ...row, opacity: m.attended ? 0.5 : 1 }}>
               <span style={{ fontFamily: "'SF Mono', monospace", fontSize: 11, color: "var(--sub)", width: 64, flexShrink: 0 }}>{fmtTime(m.start_time)}</span>
-              <span style={title}>{m.title}</span>
+              <span title="Open meeting" onClick={() => onOpenMeeting?.(m.id)} style={{ ...title, cursor: "pointer" }}>{m.title}</span>
               {proj(m.project_id)}
               <button title="Meeting focus" onClick={() => onFocusMeeting(m)} style={iconBtn}>◎</button>
             </div>))}

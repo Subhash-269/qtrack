@@ -4,11 +4,20 @@ import { supabase } from './supabaseClient'
 import { getToday } from '../supabase/functions/_shared/today.js'
 import { isTaskDone } from '../supabase/functions/_shared/status.js'
 import { getWeek } from '../supabase/functions/_shared/week.js'
-import { undoCall } from '../supabase/functions/_shared/actions.js'
+import { undoCall, ensureSeries, getMeeting, updateMeeting as updateMeetingAction } from '../supabase/functions/_shared/actions.js'
 
 const uid = async () => {
   const { data: { user } } = await supabase.auth.getUser()
   return user?.id
+}
+
+// Meeting links: the pickers still choose by title; store the series id too (the real link)
+const firstTag = (v) => { if (!v) return null; try { const p = JSON.parse(v); return Array.isArray(p) ? p[0] || null : p } catch { return v } }
+async function seriesIdForTag(tag, projectId) {
+  const t = firstTag(tag)?.trim().toLowerCase(); if (!t) return null
+  const { data } = await supabase.from('meeting_series').select('id, project_id, title').eq('user_id', await uid())
+  const hits = (data || []).filter(s => s.title.trim().toLowerCase() === t)
+  return (hits.find(s => s.project_id === projectId) || hits[0])?.id || null
 }
 
 // ============================================
@@ -138,6 +147,7 @@ export async function createIssue(projectId, fileId, title, type, priority, desc
       repo_name: repoName || '',
       branch_name: branchName || '',
       meeting_tag: meetingTag || null,
+      meeting_series_id: await seriesIdForTag(meetingTag, projectId),
       user_id
     })
     .select()
@@ -174,7 +184,7 @@ export async function updateIssue(id, updates) {
   if (updates.planned_for !== undefined) fields.planned_for = updates.planned_for || null;
   if (updates.repo_name !== undefined) fields.repo_name = updates.repo_name || '';
   if (updates.branch_name !== undefined) fields.branch_name = updates.branch_name || '';
-  if (updates.meeting_tag !== undefined) fields.meeting_tag = updates.meeting_tag || null;
+  if (updates.meeting_tag !== undefined) { fields.meeting_tag = updates.meeting_tag || null; fields.meeting_series_id = await seriesIdForTag(updates.meeting_tag); }
   if (updates.scratch_notes !== undefined) fields.scratch_notes = updates.scratch_notes;
   if (updates.scratch_checklist !== undefined) fields.scratch_checklist = updates.scratch_checklist;
   if (Object.keys(fields).length === 0) return;
@@ -214,6 +224,7 @@ export async function createTestCase(projectId, fileId, title, precondition, ste
       repo_name: repoName || '',
       branch_name: branchName || '',
       meeting_tag: meetingTag || null,
+      meeting_series_id: await seriesIdForTag(meetingTag, projectId),
       user_id
     })
     .select()
@@ -249,7 +260,7 @@ export async function updateTestCase(id, updates) {
   if (updates.planned_for !== undefined) fields.planned_for = updates.planned_for || null;
   if (updates.repo_name !== undefined) fields.repo_name = updates.repo_name || '';
   if (updates.branch_name !== undefined) fields.branch_name = updates.branch_name || '';
-  if (updates.meeting_tag !== undefined) fields.meeting_tag = updates.meeting_tag || null;
+  if (updates.meeting_tag !== undefined) { fields.meeting_tag = updates.meeting_tag || null; fields.meeting_series_id = await seriesIdForTag(updates.meeting_tag); }
   if (updates.scratch_notes !== undefined) fields.scratch_notes = updates.scratch_notes;
   if (updates.scratch_checklist !== undefined) fields.scratch_checklist = updates.scratch_checklist;
   if (Object.keys(fields).length === 0) return;
@@ -513,9 +524,10 @@ export async function getMeetings(projectId) {
 
 export async function createMeeting(projectId, { title, meeting_date, start_time, end_time, speaker, track }) {
   const user_id = await uid()
+  const series = await ensureSeries(supabase, user_id, projectId, title)
   const { data, error } = await supabase
     .from('meetings')
-    .insert({ user_id, project_id: projectId, title, meeting_date, start_time: start_time || '09:00', end_time: end_time || '10:00', speaker: speaker || '', track: track || '' })
+    .insert({ user_id, project_id: projectId, series_id: series.id, title, meeting_date, start_time: start_time || '09:00', end_time: end_time || '10:00', speaker: speaker || '', track: track || '' })
     .select().single()
   if (error) throw error
   return data
@@ -550,16 +562,17 @@ export async function createNote(projectId, { title, content, category, linked_i
   const user_id = await uid()
   const { data, error } = await supabase
     .from('notes')
-    .insert({ user_id, project_id: projectId, title: title || '', content: content || '', category: category || 'scratch', linked_issue_id: linked_issue_id || null, linked_file_id: linked_file_id || null, linked_test_id: linked_test_id || null, code_lang: code_lang || '', meeting_tag: meeting_tag || null, repo_name: repo_name || '', is_study: !!is_study, tags: tags || [], topic: topic || '' })
+    .insert({ user_id, project_id: projectId, title: title || '', content: content || '', category: category || 'scratch', linked_issue_id: linked_issue_id || null, linked_file_id: linked_file_id || null, linked_test_id: linked_test_id || null, code_lang: code_lang || '', meeting_tag: meeting_tag || null, meeting_series_id: await seriesIdForTag(meeting_tag, projectId), repo_name: repo_name || '', is_study: !!is_study, tags: tags || [], topic: topic || '' })
     .select().single()
   if (error) throw error
   return data
 }
 
 export async function updateNote(id, fields) {
+  const extra = fields.meeting_tag !== undefined ? { meeting_series_id: await seriesIdForTag(fields.meeting_tag) } : {}
   const { error } = await supabase
     .from('notes')
-    .update({ ...fields, updated_at: new Date().toISOString() })
+    .update({ ...fields, ...extra, updated_at: new Date().toISOString() })
     .eq('id', id)
   if (error) throw error
 }
@@ -1074,4 +1087,37 @@ export async function getOpenTasks() {
   const { data, error } = await supabase.from('issues').select('id, title, project_id, status, type, priority, due_date, planned_for').eq('user_id', user_id).limit(1000)
   if (error) throw error
   return (data || []).filter(t => !isTaskDone(t.status)).map(t => ({ ...t, kind: 'issue' }))
+}
+
+// ============================================
+// Meeting page: one meeting with its series (notes, action items, earlier notes)
+// ============================================
+
+// Same shape the MCP get_meeting tool returns
+export async function getMeetingDetail(meetingId) {
+  return (await getMeeting(supabase, await uid(), { meeting_id: meetingId })).data
+}
+
+// A new title renames every meeting in the series
+export async function renameMeetingSeries(meetingId, title) {
+  return updateMeetingAction(supabase, await uid(), { meeting_id: meetingId, title })
+}
+
+export async function getMeetingSeries(projectId) {
+  const { data, error } = await supabase.from('meeting_series').select('*').eq('user_id', await uid()).order('title', { ascending: true })
+  if (error) { console.warn('Series:', error.message); return [] }
+  return (data || []).filter(s => !projectId || s.project_id === projectId)
+}
+
+// An action item: a task in the meeting's project, linked to its series
+export async function addMeetingActionItem(meeting, title) {
+  const user_id = await uid()
+  const sid = meeting.series_id || (await ensureSeries(supabase, user_id, meeting.project_id, meeting.title)).id
+  if (!meeting.series_id) await supabase.from('meetings').update({ series_id: sid }).eq('id', meeting.meeting_id || meeting.id)
+  const { data, error } = await supabase.from('issues').insert({
+    user_id, project_id: meeting.project_id, file_id: null, title, type: 'todo', priority: 'medium', description: '',
+    estimated_pomodoros: 1, due_date: null, repo_name: '', branch_name: '', meeting_tag: null, meeting_series_id: sid,
+  }).select().single()
+  if (error) throw error
+  return data
 }
