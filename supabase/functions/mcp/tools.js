@@ -153,7 +153,7 @@ export const TOOLS = {
   add_task: {
     scope: 'write',
     title: 'Add task',
-    description: 'Create a task in a project. Without a project it goes to the one used most recently. Set queue to put it in "Up next". Pass meeting_id to make it an action item of a meeting (it goes to that meeting’s project unless you name one).',
+    description: 'Create a task in a project. Without a project it goes to the Inbox (created if needed). Set queue to put it in "Up next". Pass meeting_id to make it an action item of a meeting (it goes to that meeting’s project unless you name one).',
     input: (z) => ({
       title: z.string().min(1).max(200),
       project: z.string().optional().describe('Project name (or part of it)'),

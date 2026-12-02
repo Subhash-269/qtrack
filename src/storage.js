@@ -1121,3 +1121,28 @@ export async function addMeetingActionItem(meeting, title) {
   if (error) throw error
   return data
 }
+
+// ============================================
+// Sidebar show/hide (Settings > Sidebar), saved to the account. null = never saved yet.
+// ============================================
+export async function getNavPrefs() {
+  const user_id = await uid()
+  const { data, error } = await supabase.from('user_settings').select('nav').eq('user_id', user_id).maybeSingle()
+  if (error) { console.warn('Nav settings:', error.message); return null }
+  return data?.nav && Object.keys(data.nav).length ? data.nav : null
+}
+export async function setNavPrefs(nav) {
+  const user_id = await uid()
+  const { error } = await supabase.from('user_settings').upsert({ user_id, nav, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+  if (error) throw error
+}
+
+// Inbox: where quick adds go when no project is chosen. Created the first time it's needed.
+export async function ensureInbox() {
+  const user_id = await uid()
+  const { data, error } = await supabase.from('projects').select('*').eq('user_id', user_id)
+  if (error) throw error
+  const found = (data || []).find(p => !p.archived_at && p.name.trim().toLowerCase() === 'inbox')
+  if (found) return found
+  return createProject('Inbox')
+}
