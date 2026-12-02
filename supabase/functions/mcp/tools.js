@@ -213,7 +213,7 @@ export const TOOLS = {
   plan_week: {
     scope: 'write',
     title: 'Plan the week',
-    description: "Put tasks on days: sets each task's planned day (when to work on it; the deadline stays as it is). Tasks planned for today show in QTrack's Up next. Keep each day near the user's daily goal from get_week, leave room for meetings, and say what you'll plan before doing it. day null unplans. One undo reverses all of it.",
+    description: "Put tasks on days: sets each task's planned day (when to work on it; the deadline stays as it is). Tasks planned for today show in QTrack's Up next. Keep each day's planned pomodoros within its room_for_tasks from get_week (the daily goal minus meeting time), and say what you'll plan before doing it. day null unplans. One undo reverses all of it.",
     input: (z) => ({
       moves: z.array(z.object({
         task_id: z.string().describe('Id from get_week, get_today or search_tasks'),

@@ -47,6 +47,13 @@ export async function getWeek(client, userId, { date, startsOn = 1 }) {
 
 export { isOpen }
 
+// Meetings take their share of a day's focus goal: each 30 minutes (a pomodoro and its break) uses one
+const toMin = (t) => { const [h, m] = String(t || '0:0').split(':').map(Number); return h * 60 + (m || 0) }
+export const meetingMinutes = (meetings) => meetings.filter(m => !m.cancelled).reduce((a, m) => a + Math.max(0, toMin(m.end_time) - toMin(m.start_time)), 0)
+export const meetingPomodoros = (meetings) => Math.round(meetingMinutes(meetings) / 30)
+// How many pomodoros of tasks still fit: goal minus meeting time, never below zero
+export const dayCapacity = (goal, meetings) => Math.max(0, goal - meetingPomodoros(meetings))
+
 // The user's week start (1 Monday, 0 Sunday); Monday if not set or the table is missing
 export async function getWeekStart(client, userId) {
   const { data, error } = await client.from('user_settings').select('week_starts_on').eq('user_id', userId).maybeSingle()

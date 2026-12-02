@@ -5,7 +5,7 @@
 // things back the way they were. The caller stores it in mcp_calls.undo.
 
 import { TEST_DONE } from './today.js'
-import { getWeek, getWeekStart, weekOf } from './week.js'
+import { getWeek, getWeekStart, weekOf, meetingMinutes, dayCapacity } from './week.js'
 import { TASK_STATUSES, TASK_STATUS_LABEL, LEGACY_TASK_STATUS, isTaskDone, normalizeTaskStatus } from './status.js'
 
 export const UNDO_WINDOW_MS = 10 * 60 * 1000
@@ -504,11 +504,15 @@ export async function weekSummary(client, userId, { date }) {
   const w = await getWeek(client, userId, { date, startsOn })
   const goal = (await client.from('user_settings').select('daily_goal_pomodoros').eq('user_id', userId).maybeSingle()).data?.daily_goal_pomodoros || 8
   const item = (r) => ({ kind: r.kind === 'issue' ? 'task' : r.kind, id: r.id, title: r.title, project_id: r.project_id, status: r.status, priority: r.priority, estimate: r.estimated_pomodoros ?? null, due_date: r.due_date, planned_for: r.planned_for ?? null })
-  const days = w.days.map(d => ({ date: d.date, planned_pomodoros: d.items.reduce((a, r) => a + (r.estimated_pomodoros || 0), 0), items: d.items.map(item) }))
+  const days = w.days.map(d => {
+    const meets = w.meetings.filter(m => m.meeting_date === d.date)
+    const planned = d.items.reduce((a, r) => a + (r.estimated_pomodoros || 0), 0), room = dayCapacity(goal, meets)
+    return { date: d.date, planned_pomodoros: planned, meeting_minutes: meetingMinutes(meets), room_for_tasks: room, over_by: Math.max(0, planned - room), items: d.items.map(item) }
+  })
   const total = days.reduce((a, d) => a + d.planned_pomodoros, 0)
   return {
     summary: `Week ${w.start} to ${w.end}: ${total} pomodoros planned (goal ${goal}/day), ${w.unplanned.length} open tasks not planned, ${w.deadlines.length} deadlines, ${w.meetings.length} meetings.`,
-    data: { start: w.start, end: w.end, week_starts_on: startsOn === 0 ? 'sunday' : 'monday', daily_goal_pomodoros: goal, days, unplanned: w.unplanned.map(item), deadlines: w.deadlines.map(item), meetings: w.meetings.map(m => ({ id: m.id, title: m.title, date: m.meeting_date, start_time: m.start_time })) },
+    data: { start: w.start, end: w.end, week_starts_on: startsOn === 0 ? 'sunday' : 'monday', daily_goal_pomodoros: goal, days, unplanned: w.unplanned.map(item), deadlines: w.deadlines.map(item), meetings: w.meetings.map(m => ({ id: m.id, meeting_id: m.id, title: m.title, date: m.meeting_date, start_time: m.start_time, end_time: m.end_time })) },
   }
 }
 export { weekOf }

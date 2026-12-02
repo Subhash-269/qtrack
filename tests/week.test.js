@@ -61,3 +61,16 @@ describe('plan_week and get_week', () => {
     expect(w.days.flatMap(d => d.items).map(r => r.id)).toContain(a.id)
   })
 })
+
+import { meetingMinutes, meetingPomodoros, dayCapacity } from '../supabase/functions/_shared/week.js'
+describe('meeting time in the week', () => {
+  const m = (s, e, r = {}) => ({ start_time: s, end_time: e, cancelled: false, ...r })
+  it('takes 1 pomodoro per 30 minutes of meetings from the goal', () => {
+    const wed = [m('17:50:00', '19:00:00'), m('20:00', '21:00')]
+    expect(meetingMinutes(wed)).toBe(130)
+    expect(meetingPomodoros(wed)).toBe(4)
+    expect(dayCapacity(6, wed)).toBe(2)
+    expect(dayCapacity(6, [m('09:00', '11:00', { cancelled: true })])).toBe(6)
+    expect(dayCapacity(2, [m('08:00', '12:00')])).toBe(0)
+  })
+})
