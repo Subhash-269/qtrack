@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { farFutureNote } from "../dueCheck";
 import * as db from "../storage";
 import { projectColor } from "./projectColors";
 import { TASK_STATUSES, TASK_STATUS_LABEL, normalizeTaskStatus } from "../../supabase/functions/_shared/status.js";
@@ -141,6 +142,7 @@ export default function TaskDetailsPanel({ item, projects, inQueue, mobile, focu
           </label>}
           <label style={field}><span style={fieldLabel}>{due ? due.text : "Due"}</span>
             <input type="date" value={row.due_date || ""} onChange={e => save({ due_date: e.target.value || null })} style={{ ...control, color: due ? due.color : C.sub }} />
+            {farFutureNote(row.due_date) && <span role="status" style={{ fontSize: 10.5, color: "var(--amber)" }}>{farFutureNote(row.due_date)}</span>}
           </label>
           <label style={field}><span style={fieldLabel}>{row.planned_for ? "Planned for" : "Plan for"}</span>
             <input type="date" value={row.planned_for || ""} onChange={e => save({ planned_for: e.target.value || null })} style={{ ...control, color: row.planned_for ? C.blue : C.sub }} />

@@ -8,7 +8,7 @@ import { hasMorning } from "../journal";
 
 const btn = (primary) => ({ padding: "6px 14px", borderRadius: 7, fontSize: 12.5, fontWeight: 500, background: primary ? "var(--title)" : "transparent", color: primary ? "var(--surface)" : "var(--soft)", border: primary ? "1px solid transparent" : "1px solid var(--dim)", cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" });
 
-export default function PlanDay({ date, source, candidates, plannedCount, pname, onAddTask, onPlan, mobile }) {
+export default function PlanDay({ date, source, candidates, plannedCount, pname, onAddTask, onPlan, mobile, existingTitles }) {
   const { entry, update, flush } = useJournalEntry(date);
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(1);
@@ -41,7 +41,7 @@ export default function PlanDay({ date, source, candidates, plannedCount, pname,
           </div>
           {step === 1 ? (<>
             <Quote date={date} source={source} when="morning" size={14} />
-            <MorningFields entry={entry} update={update} onAddTask={onAddTask} />
+            <MorningFields entry={entry} update={update} onAddTask={onAddTask} existing={existingTitles} />
           </>) : (<>
             <span style={{ fontSize: 12.5, color: "var(--sub)" }}>Tick what you'll work on today. {plannedCount} already planned.</span>
             {candidates.length === 0 && <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Nothing else waiting. You're set.</span>}
