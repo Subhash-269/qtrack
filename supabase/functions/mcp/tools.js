@@ -47,7 +47,7 @@ export const TOOLS = {
   search_tasks: {
     scope: 'read',
     title: 'Search tasks',
-    description: 'Find tasks, test cases and study topics by name across all projects. Use this to turn what the user said ("the UTC bug") into an item id. Done items are left out unless include_done is true.',
+    description: 'Find tasks, test cases and study topics by name across all projects, with each task description when it has one. Use this to turn what the user said ("the UTC bug") into an item id. Done items are left out unless include_done is true.',
     input: (z) => ({
       query: z.string().min(1).max(200).describe('Words from the item\'s title'),
       include_done: z.boolean().optional().describe('Also return finished items'),

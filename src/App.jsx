@@ -7,6 +7,9 @@ import WeekView from "./views/WeekView";
 import RoomView from "./views/RoomView";
 import JournalView from "./views/JournalView";
 import useFocusRoom from "./useFocusRoom";
+import { afterWork, lastFocusEnd } from "./pomodoroCycle";
+import { QUOTE_SOURCES } from "./quotes";
+import { unseenNews, markNewsSeen } from "./whatsNew";
 import { TASK_STATUSES, TASK_STATUS_LABEL, isTaskDone, normalizeTaskStatus, taskStatusLabel } from "../supabase/functions/_shared/status.js";
 import Sidebar, { ProjectList, DeleteProjectDialog, ThemePicker } from "./components/Sidebar";
 import { getThemePref, setThemePref } from "./theme";
@@ -132,10 +135,14 @@ export default function App({ session }) {
   const [theme, setTheme] = useState(getThemePref); // re-renders everything when the theme changes
   const changeTheme = (t) => { setThemePref(t); setTheme(t); };
   const [daySessions, setDaySessions] = useState([]); // today's sessions across all projects (local day)
+  const daySessionsRef = useRef([]); useEffect(() => { daySessionsRef.current = daySessions; }, [daySessions]);
   const [dailyGoal, setDailyGoalState] = useState(db.DEFAULT_DAILY_GOAL);
   const [weekStart, setWeekStartState] = useState(1); // 1 Monday, 0 Sunday (saved to the account)
+  const [quoteSource, setQuoteSourceState] = useState("mixed"); // journal quotes: Stoics, Gita or both
+  const changeQuoteSource = async (s) => { const prev = quoteSource; setQuoteSourceState(s); try { await db.setQuoteSource(s); } catch (e) { setQuoteSourceState(prev); alert("Couldn't save: " + (e.message || e)); } };
   const changeWeekStart = async (d) => { const prev = weekStart; setWeekStartState(d); try { await db.setWeekStart(d); } catch (e) { setWeekStartState(prev); alert("Couldn't save the week start: " + (e.message || e)); } };
   const changeDailyGoal = async (n) => { const prev = dailyGoal; setDailyGoalState(n); try { await db.setDailyGoal(n); } catch (e) { setDailyGoalState(prev); alert("Couldn't save the goal: " + (e.message || e)); } };
+  const [news, setNews] = useState(() => isDemo ? [] : unseenNews()); // "What's new" lines not seen yet
   const openOnMount = useRef(null); // item id the Tasks / Test cases view opens when it mounts
 
   // Focus rooms: an invite link (/room/<code>) opens the join screen, even after signing in
@@ -229,9 +236,10 @@ export default function App({ session }) {
       return;
     }
     if (p.type === "work") { try { await db.saveFocusSession(p.pid || activeProjectId, p.tType === "issue" ? p.tId : null, p.tType === "test" ? p.tId : null, p.type, p.total, p.tType === "study" ? "study" : "focus", p.studyTopic || ""); loadToday(); } catch (e) { console.error(e); } }
-    const nd = p.type === "work" ? p.done + 1 : p.done;
+    // Long break only after 4 in a row: a long gap before this pomodoro means the run starts again
     let nt, nc;
-    if (p.type === "work") { nt = nd >= 4 ? "long_break" : "short_break"; nc = nd >= 4 ? 0 : nd; } else { nt = "work"; nc = p.type === "long_break" ? 0 : nd; }
+    if (p.type === "work") { const startMs = Date.now() - p.total * 1000; ({ type: nt, done: nc } = afterWork(p.done, startMs, lastFocusEnd(daySessionsRef.current, startMs))); }
+    else { nt = "work"; nc = p.type === "long_break" ? 0 : p.done; }
     setTmr({ st: "idle", left: DUR[nt], total: DUR[nt], type: nt, done: nc, tType: p.tType, tId: p.tId, pid: p.pid, studyTopic: p.studyTopic, startedAt: null });
   };
 
@@ -260,6 +268,20 @@ export default function App({ session }) {
     try { await db.saveManualSession(activeProjectId, taskType === "issue" ? taskId : null, taskType === "test" ? taskId : null, startTime, endTime); loadToday(); } catch (e) { console.error(e); throw e; }
   };
 
+  // One timer at a time: while your focus room's timer runs, the solo timer stops (its time is saved)
+  const [soloStopped, setSoloStopped] = useState(null);
+  const roomRunning = fr.room?.state === "running";
+  useEffect(() => {
+    if (!roomRunning || tmr.st === "idle") return;
+    const t = tmr, name = fr.room.name;
+    const stop = setTimeout(() => {
+      savePartial(t);
+      setTmr({ st: "idle", left: DUR.work, total: DUR.work, type: "work", done: t.done, tType: null, tId: null, startedAt: null, pauseReason: null, pausedAt: null });
+      setSoloStopped(name);
+    }, 0);
+    return () => clearTimeout(stop);
+  }, [roomRunning, tmr.st]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!soloStopped) return; const id = setTimeout(() => setSoloStopped(null), 6000); return () => clearTimeout(id); }, [soloStopped]);
   const resetTmr = async () => { if (tmr.st !== "idle" && !confirm("Stop the current timer?")) return; await savePartial(tmr); setTmr({ st: "idle", left: DUR.work, total: DUR.work, type: "work", done: 0, tType: null, tId: null, startedAt: null, pauseReason: null, pausedAt: null }); };
   const focusOn = async (type, id, pid = activeProjectId) => {
     // If timer is running, save partial time on current task and switch — keep timer ticking
@@ -287,7 +309,7 @@ export default function App({ session }) {
     if (Notification.permission === "default") Notification.requestPermission();
   };
 
-  useEffect(() => { if (!initRef.current) { initRef.current = true; loadProjects(); db.getDailyGoal().then(setDailyGoalState).catch(() => {}); db.getWeekStart().then(setWeekStartState).catch(() => {}); loadDay(); db.getUserProfile().then(p => {
+  useEffect(() => { if (!initRef.current) { initRef.current = true; loadProjects(); db.getDailyGoal().then(setDailyGoalState).catch(() => {}); db.getWeekStart().then(setWeekStartState).catch(() => {}); db.getQuoteSource().then(setQuoteSourceState).catch(() => {}); loadDay(); db.getUserProfile().then(p => {
     setUserTier(p.tier || "free");
     if (p.settings && typeof p.settings === "object") {
       if (p.settings.hiddenTabs) setHiddenTabsMap(p.settings.hiddenTabs);
@@ -333,7 +355,7 @@ export default function App({ session }) {
     { id: "journal", l: "Journal", ic: "✎" },
     { id: "dashboard", l: "Dashboard", ic: "⊞" },
     { id: "focus", l: "Focus", ic: "◎", cnt: tmr.st !== "idle" ? "●" : 0 },
-    { id: "issues", l: "Tasks", ic: "⚑", cnt: stats.ob + stats.ot },
+    { id: "issues", l: "Tasks", ic: "☑", cnt: stats.ob + stats.ot },
     { id: "tests", l: "Test cases", ic: "✓", cnt: stats.tt },
     { id: "files", l: "Files", ic: "◇", cnt: stats.fc },
     { id: "calendar", l: "Calendar", ic: "▦", cnt: meetings.filter(m => !m.attended && !m.cancelled).length || 0 },
@@ -419,7 +441,7 @@ export default function App({ session }) {
         tmr={tmr} taskName={taskName}
         projects={projects} activeProjectId={activeProjectId} onSelectProject={setActiveProjectId}
         onRename={renameProject} onRecolor={recolorProject} onArchive={archiveProject} onDelete={setDeletingProject} onNewProject={() => setModal({ type: "project" })}
-        onAssistant={() => setView("assistant")} onTutorial={() => setShowTutorial(true)} onSignOut={() => supabase.auth.signOut()} theme={theme} onTheme={changeTheme} weekStart={weekStart} onWeekStart={changeWeekStart}
+        onAssistant={() => setView("assistant")} onTutorial={() => setShowTutorial(true)} onSignOut={() => supabase.auth.signOut()} theme={theme} onTheme={changeTheme} weekStart={weekStart} onWeekStart={changeWeekStart} quoteSource={quoteSource} onQuoteSource={changeQuoteSource}
         email={session.user.email} isDemo={isDemo} />}
 
       {/* Main */}
@@ -437,8 +459,15 @@ export default function App({ session }) {
           </div>
         </div>
         <div style={{ flex: 1, padding: mobile ? "16px 16px 24px" : "24px 28px", overflowY: "auto", minWidth: 0 }}>
+          {news.length > 0 && (
+            <div role="status" style={{ display: "flex", gap: 12, alignItems: "flex-start", maxWidth: 1000, marginBottom: 14, padding: "10px 14px", background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 8, fontSize: 12.5, color: "var(--soft)" }}>
+              <span style={{ fontWeight: 600, color: "var(--text)", whiteSpace: "nowrap" }}>What's new</span>
+              <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>{news.map(t => <span key={t}>{t}</span>)}</span>
+              <button onClick={() => { markNewsSeen(); setNews([]); }} style={{ background: "none", border: "1px solid var(--dim)", borderRadius: 6, padding: "3px 10px", fontSize: 12, color: "var(--soft)", cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" }}>Got it</button>
+            </div>
+          )}
           {view === "week" && <WeekView projects={projects} activeProjectId={activeProjectId} dailyGoal={dailyGoal} weekStart={weekStart} mobile={mobile} onStart={startFromToday} onOpenItem={openItemInProject} onReload={reload} refreshOn={[issues, testCases, tmr.st]} />}
-          {view === "today" && <TodayView projects={projects} activeProjectId={activeProjectId} tmr={tmr} taskName={taskName} onStart={startFromToday} onPause={pauseTmr} onResume={resumeTmr} onDone={markDone} onOpenFocus={() => setView("focus")} onFocusMeeting={focusMeetingFromToday} onAddScribble={async (text) => { await db.createNote(activeProjectId, { content: text, category: "scratch" }); await reload(); }} onOpenItem={openItemInProject} onReload={reload} onQuickStart={quickStart} onKeepGoing={keepGoing} onQuickStop={quickStop} onOpenJournal={() => setView("journal")} mobile={mobile} refreshOn={[projects, issues, testCases, queue, notes, meetings, tmr.st, tmr.tId]} />}
+          {view === "today" && <TodayView projects={projects} activeProjectId={activeProjectId} tmr={tmr} taskName={taskName} onStart={startFromToday} onPause={pauseTmr} onResume={resumeTmr} onDone={markDone} onOpenFocus={() => setView("focus")} onFocusMeeting={focusMeetingFromToday} onAddScribble={async (text) => { await db.createNote(activeProjectId, { content: text, category: "scratch" }); await reload(); }} onOpenItem={openItemInProject} onReload={reload} onQuickStart={quickStart} onKeepGoing={keepGoing} onQuickStop={quickStop} onOpenJournal={() => setView("journal")} quoteSource={quoteSource} mobile={mobile} refreshOn={[projects, issues, testCases, queue, notes, meetings, tmr.st, tmr.tId]} />}
           {view === "dashboard" && !isWorkshop && <Dashboard stats={stats} issues={issues} tests={testCases} files={files} fm={fm} onNav={(v, f) => { setView(v); if (f) setFilterFile(f); }} tfm={tfm} tw={tw} focusWork={focusWork} allSessions={allSessions} notes={notes} todaySessions={todaySessions} projectId={activeProjectId} />}
           {view === "dashboard" && isWorkshop && <WorkshopDashboard meetings={meetings} notes={notes} people={people} onNav={setView} />}
           {view === "focus" && (
@@ -448,7 +477,7 @@ export default function App({ session }) {
               <span style={{ color: "var(--muted)" }}>{fr.room ? "Back to room →" : "Create a room →"}</span>
             </button>
           )}
-          {view === "journal" && <JournalView mobile={mobile} />}
+          {view === "journal" && <JournalView mobile={mobile} quoteSource={quoteSource} />}
           {view === "room" && <RoomView fr={fr} mobile={mobile} tasks={issues.filter(i => !isTaskDone(i.status))} pendingCode={roomInvite} onClearPending={() => setRoomInvite(null)} onBeforeEnter={async () => { if (tmr.st !== "idle") { await savePartial(tmr); setTmr({ st: "idle", left: DUR.work, total: DUR.work, type: "work", done: 0, tType: null, tId: null, startedAt: null, pauseReason: null, pausedAt: null }); } }} />}
           {view === "focus" && <FocusView daySessions={daySessions} dailyGoal={dailyGoal} onDailyGoal={changeDailyGoal} tmr={tmr} taskName={taskName} issues={issues} tests={testCases} start={startTmr} pause={pauseTmr} pauseWith={pauseWithReason} resume={resumeTmr} reset={resetTmr} focusOn={focusOn} tfm={tfm} tw={tw} queue={queue} projectId={activeProjectId} reload={reload} allSessions={allSessions} todaySessions={todaySessions} logManual={logManual} allNotes={notes} mobile={mobile} markDone={markDone} />}
           {view === "issues" && <IssuesView takeOpenId={takeOpenOnMount} issues={fi} files={files} fm={fm} filterType={filterType} setFilterType={setFilterType} filterFile={filterFile} setFilterFile={setFilterFile} filterPriority={filterPriority} setFilterPriority={setFilterPriority} updS={updIS} del={delI} onAdd={() => setModal({ type: "issue" })} onEdit={i => setModal({ type: "issue", edit: i })} links={links} tests={testCases} ulnk={ulnk} openLink={id => setLinkModal({ issueId: id })} focusOn={focusOn} pomCount={pomCount} fmtDue={fmtDue} notes={notes} onViewNote={setViewingNoteId} queue={queue} addToQ={async (t, id) => { await db.addToQueue(activeProjectId, t, id, queue.length); await reload(); }} />}
@@ -467,6 +496,7 @@ export default function App({ session }) {
             👥 {fr.room.name} <span style={{ fontFamily: "'SF Mono', monospace", color: fr.room.phase === "work" ? SC.work : SC.short_break }}>{FMT(fr.clock.left)}</span>
           </button>
         )}
+        {soloStopped && <div role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: mobile ? 132 : 56, zIndex: 130, background: "var(--raise2)", border: "1px solid var(--dim)", borderRadius: 8, padding: "9px 14px", fontSize: 12, color: "var(--text)", maxWidth: "calc(100vw - 32px)" }}>Solo timer stopped. You're focusing in {soloStopped}.</div>}
         {/* Music dock */}
         {!meetingFocus && !mobile && <div style={{ background: "var(--side)", borderTop: "1px solid var(--surface)", padding: "4px 20px", flexShrink: 0 }}>
           <MediaPlayer />
@@ -477,7 +507,7 @@ export default function App({ session }) {
       {mobile && !meetingFocus && (() => {
         const tabs = isWorkshop
           ? [{ id: "today", l: "Today", ic: "☀" }, { id: "dashboard", l: "Home", ic: "⊞" }, { id: "calendar", l: "Sessions", ic: "▦" }, { id: "notes", l: "Notes", ic: "≡" }]
-          : [{ id: "today", l: "Today", ic: "☀" }, { id: "focus", l: "Focus", ic: "◎" }, { id: "log", l: "Log", ic: "◷" }, { id: "issues", l: "Tasks", ic: "⚑" }];
+          : [{ id: "today", l: "Today", ic: "☀" }, { id: "focus", l: "Focus", ic: "◎" }, { id: "log", l: "Log", ic: "◷" }, { id: "issues", l: "Tasks", ic: "☑" }];
         const go = (id) => { setView(id); setSearchQ(""); setFilterType("all"); setFilterFile("all"); setFilterPriority("all"); setMoreOpen(false); };
         const inTabs = tabs.some(t => t.id === view);
         const rest = nav.filter(n => !tabs.some(t => t.id === n.id) && (ALWAYS_TABS.includes(n.id) || !hiddenTabs.includes(n.id)));
@@ -511,6 +541,7 @@ export default function App({ session }) {
                 <div style={{ fontSize: 10, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.5, margin: "14px 0 6px" }}>Theme</div>
                 <ThemePicker big value={theme} onChange={changeTheme} />
                 <button onClick={() => changeWeekStart(weekStart === 0 ? 1 : 0)} style={{ ...rowBtn, color: "var(--soft)", fontSize: 13, marginTop: 6 }}>▤ Week starts on {weekStart === 0 ? "Sunday" : "Monday"}</button>
+                <button onClick={() => changeQuoteSource(QUOTE_SOURCES[(QUOTE_SOURCES.findIndex(q => q.value === quoteSource) + 1) % QUOTE_SOURCES.length].value)} style={{ ...rowBtn, color: "var(--soft)", fontSize: 13 }}>✎ Journal quotes · {QUOTE_SOURCES.find(q => q.value === quoteSource)?.label}</button>
                 <div style={{ borderTop: "1px solid var(--line)", marginTop: 8, paddingTop: 4 }}>
                   <button onClick={() => { setShowTutorial(true); setMoreOpen(false); }} style={{ ...rowBtn, color: "var(--muted)", fontSize: 13 }}>? Replay tutorial</button>
                   <button onClick={() => supabase.auth.signOut()} style={{ ...rowBtn, color: "var(--muted)", fontSize: 13 }}>{isDemo ? "Exit demo · sign up" : `Sign out (${session.user.email})`}</button>
@@ -3623,7 +3654,7 @@ function PeopleView({ people, meetings, projectId, reload }) {
 
 const TUTORIAL_STEPS = [
   { icon: "⊞", title: "Welcome to QTrack", sub: "Your focus & learning command center", desc: "Track tasks, run Pomodoro sessions, take notes, and study — all in one place. This tour shows you how to do each thing. Takes a minute." },
-  { icon: "⚑", title: "Create a task", sub: "Bugs, features, or simple to-dos", how: ["Go to the Tasks tab", "Click + Task (top right)", "Pick a file, or choose 'No file (general task)' for a plain to-do", "Add a title, priority, and estimated pomodoros", "Save — it appears in your list"] },
+  { icon: "☑", title: "Create a task", sub: "Bugs, features, or simple to-dos", how: ["Go to the Tasks tab", "Click + Task (top right)", "Pick a file, or choose 'No file (general task)' for a plain to-do", "Add a title, priority, and estimated pomodoros", "Save — it appears in your list"] },
   { icon: "◎", title: "Start a focus timer", sub: "25-minute Pomodoro sessions", how: ["On any task, click ▶ Focus (or + Queue to line up several)", "The 25-min timer starts — the ring counts down", "Pause with a reason: 'Waiting' (code running) or 'Interrupted' (a call)", "Switch tasks anytime — the clock keeps ticking", "Each session is tracked toward your daily goal bar"] },
   { icon: "≡", title: "Take a note", sub: "Capture decisions and code", how: ["Open the Notes tab", "Click + Note", "Write freely — use ```sql or ```python fences for code blocks", "Optionally link it to a task, test, or file", "It auto-saves and shows in your notes list"] },
   { icon: "★", title: "Make a study note", sub: "Learn & revise topics", how: ["In Notes, switch to the ★ Study filter", "Click + ★ Study", "Give it a Topic (e.g. 'Kafka', 'SQL') and optional #tags", "Write with markdown — even ```mermaid diagrams render", "Click Open on a topic to read PDFs + write notes side by side"] },

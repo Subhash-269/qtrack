@@ -11,6 +11,7 @@ export default function useFocusRoom({ userId, defaultName, onLogFocus }) {
   const [room, setRoom] = useState(null)
   const [skew, setSkew] = useState(0)
   const [people, setPeople] = useState([])
+  const [members, setMembers] = useState([]) // { user_id, can_control }
   const [toast, setToast] = useState(null)
   const [checkins, setCheckins] = useState([])
   const [error, setError] = useState(null)
@@ -28,7 +29,8 @@ export default function useFocusRoom({ userId, defaultName, onLogFocus }) {
   }
   const showToast = (text) => { clearTimeout(toastRef.current); setToast(text); toastRef.current = setTimeout(() => setToast(null), 3500) }
   const presence = (m) => ({ user_id: userId, name: m.name, task: m.share && m.task ? m.task.title : null })
-  const refresh = () => { const r = roomRef.current; if (r) R.roomAction(r.id, 'tick').then(x => applyRow(x, true)).catch(() => {}) }
+  const loadMembers = () => { const r = roomRef.current; if (r) R.getRoomMembers(r.id).then(setMembers).catch(() => {}) }
+  const refresh = () => { const r = roomRef.current; if (r) { R.roomAction(r.id, 'tick').then(x => applyRow(x, true)).catch(() => {}); loadMembers() } }
 
   // Back in the room you were in before a reload
   useEffect(() => { R.getMyRoom().then(r => { if (r) applyRow(r, true) }).catch(() => {}) }, [])
@@ -44,6 +46,7 @@ export default function useFocusRoom({ userId, defaultName, onLogFocus }) {
       onRefresh: () => setTimeout(refresh, 1500),
     })
     chRef.current = ch
+    loadMembers()
     const iv = setInterval(() => setNow(Date.now()), 1000)
     return () => { clearInterval(iv); ch.close(); chRef.current = null; setPeople([]) }
   }, [roomId]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -90,6 +93,9 @@ export default function useFocusRoom({ userId, defaultName, onLogFocus }) {
   return {
     room, clock, people, toast, checkins: checkins.filter(c => c.key === breakKey), error, busy, me, userId,
     isHost: !!room && (isDemo || room.host_id === userId),
+    members,
+    canControl: !!room && (isDemo || room.host_id === userId || members.some(m => m.user_id === userId && m.can_control)),
+    setControl: (memberId, on) => run(async () => { await R.setRoomControl(roomRef.current.id, memberId, on); setMembers(ms => ms.map(m => m.user_id === memberId ? { ...m, can_control: on } : m)); chRef.current?.send('refresh', {}) }),
     clearError: () => setError(null),
     create: (name) => run(async () => { const r = await R.createRoom(name); applyRow(r, true); return r }),
     join: (code) => run(async () => { const r = await R.joinRoom(code); applyRow(r, true); return r }),

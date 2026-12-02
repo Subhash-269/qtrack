@@ -56,6 +56,19 @@ export async function roomAction(id, action) {
   return rpc('focus_room_action', { p_room: id, p_action: action })
 }
 
+// Who may control the timer besides the host
+export async function getRoomMembers(id) {
+  if (isDemo) return [{ user_id: 'demo-sam', can_control: demoControl['demo-sam'] || false }, { user_id: 'demo-aditi', can_control: demoControl['demo-aditi'] || false }]
+  const { data, error } = await supabase.from('focus_room_members').select('user_id, can_control').eq('room_id', id)
+  if (error) throw new Error(error.message)
+  return data || []
+}
+const demoControl = {}
+export async function setRoomControl(id, userId, on) {
+  if (isDemo) { demoControl[userId] = on; return }
+  await rpc('set_focus_room_control', { p_room: id, p_user: userId, p_on: on })
+}
+
 // The room you're already in (after a reload), with a fresh server clock
 export async function getMyRoom() {
   if (isDemo) return demoRoom ? demoRow() : null

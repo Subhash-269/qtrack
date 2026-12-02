@@ -84,12 +84,12 @@ export async function searchTasks(client, userId, query, { includeDone = false, 
   const [names, archived, tasks, tests, topics] = await Promise.all([
     projectNames(client, userId),
     archivedProjectIds(client, userId),
-    q('issues', 'id, project_id, title, type, priority, status, due_date, created_at').ilike('title', pattern).then(unwrap),
+    q('issues', 'id, project_id, title, description, type, priority, status, due_date, created_at').ilike('title', pattern).then(unwrap),
     q('test_cases', 'id, project_id, title, status, due_date, created_at').ilike('title', pattern).then(unwrap),
     q('notes', 'project_id, topic, is_study').eq('is_study', true).ilike('topic', pattern).then(unwrap),
   ])
   const rows = [
-    ...tasks.map(r => ({ kind: 'task', id: r.id, title: r.title, type: r.type, priority: r.priority, status: normalizeTaskStatus(r.status), done: isTaskDone(r.status), due_date: r.due_date, project_id: r.project_id, created_at: r.created_at })),
+    ...tasks.map(r => ({ kind: 'task', id: r.id, title: r.title, ...(r.description?.trim() ? { description: r.description.trim().slice(0, 1000) } : {}), type: r.type, priority: r.priority, status: normalizeTaskStatus(r.status), done: isTaskDone(r.status), due_date: r.due_date, project_id: r.project_id, created_at: r.created_at })),
     ...tests.map(r => ({ kind: 'test', id: r.id, title: r.title, status: r.status, done: TEST_DONE.includes(r.status), due_date: r.due_date, project_id: r.project_id, created_at: r.created_at })),
   ].filter(r => (includeDone || !r.done) && !archived.has(r.project_id))
   rows.sort((a, b) => (a.done - b.done) || (a.created_at < b.created_at ? 1 : -1))

@@ -1,542 +1,572 @@
 [
-  {
-    "source": "stoic",
-    "text": "Begin the morning by saying to thyself, I shall meet with the busybody, the ungrateful, arrogant, deceitful, envious, unsocial.",
-    "by": "Marcus Aurelius",
-    "ref": "Meditations 2.1",
-    "tr": "George Long",
-    "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
-    "when": "morning"
-  },
-  {
-    "source": "stoic",
-    "text": "Every moment think steadily as a Roman and a man to do what thou hast in hand with perfect and simple dignity, and feeling of affection, and freedom, and justice, and to give thyself relief from all other thoughts.",
-    "by": "Marcus Aurelius",
-    "ref": "Meditations 2.5",
-    "tr": "George Long",
-    "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
-    "when": "morning"
-  },
-  {
-    "source": "stoic",
-    "text": "…things do not touch the soul, for they are external and remain immovable; but our perturbations come only from the opinion which is within.",
-    "by": "Marcus Aurelius",
-    "ref": "Meditations 4.3",
-    "tr": "George Long",
-    "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
-    "when": "any"
-  },
-  {
-    "source": "stoic",
-    "text": "Do not act as if thou wert going to live ten thousand years. Death hangs over thee. While thou livest, while it is in thy power, be good.",
-    "by": "Marcus Aurelius",
-    "ref": "Meditations 4.17",
-    "tr": "George Long",
-    "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
-    "when": "morning"
-  },
-  {
-    "source": "stoic",
-    "text": "Accordingly, on every occasion a man should ask himself, Is this one of the unnecessary things?",
-    "by": "Marcus Aurelius",
-    "ref": "Meditations 4.24",
-    "tr": "George Long",
-    "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
-    "when": "morning"
-  },
-  {
-    "source": "stoic",
-    "text": "Be like the promontory against which the waves continually break, but it stands firm and tames the fury of the water around it.",
-    "by": "Marcus Aurelius",
-    "ref": "Meditations 4.49",
-    "tr": "George Long",
-    "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
-    "when": "any"
-  },
-  {
-    "source": "stoic",
-    "text": "In the morning when thou risest unwillingly, let this thought be present,--I am rising to the work of a human being.",
-    "by": "Marcus Aurelius",
-    "ref": "Meditations 5.1",
-    "tr": "George Long",
-    "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
-    "when": "morning"
-  },
-  {
-    "source": "stoic",
-    "text": "Be not disgusted, nor discouraged, nor dissatisfied, if thou dost not succeed in doing everything according to right principles, but when thou hast failed, return back again…",
-    "by": "Marcus Aurelius",
-    "ref": "Meditations 5.9",
-    "tr": "George Long",
-    "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
-    "when": "evening"
-  },
-  {
-    "source": "stoic",
-    "text": "The best way of avenging thyself is not to become like [the wrong-doer].",
-    "by": "Marcus Aurelius",
-    "ref": "Meditations 6.6",
-    "tr": "George Long",
-    "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
-    "when": "any"
-  },
-  {
-    "source": "stoic",
-    "text": "Do not disturb thyself by thinking of the whole of thy life.",
-    "by": "Marcus Aurelius",
-    "ref": "Meditations 8.36",
-    "tr": "George Long",
-    "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
-    "when": "evening"
-  },
-  {
-    "source": "stoic",
-    "text": "If thou art pained by any external thing, it is not this thing that disturbs thee, but thy own judgment about it. And it is in thy power to wipe out this judgment now.",
-    "by": "Marcus Aurelius",
-    "ref": "Meditations 8.47",
-    "tr": "George Long",
-    "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
-    "when": "evening"
-  },
-  {
-    "source": "stoic",
-    "text": "No longer talk at all about the kind of man that a good man ought to be, but be such.",
-    "by": "Marcus Aurelius",
-    "ref": "Meditations 10.16",
-    "tr": "George Long",
-    "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
-    "when": "morning"
-  },
-  {
-    "source": "stoic",
-    "text": "There are things which are within our power, and there are things which are beyond our power.",
-    "by": "Epictetus",
-    "ref": "Enchiridion 1",
-    "tr": "Thomas Wentworth Higginson",
-    "url": "https://www.gutenberg.org/cache/epub/45109/pg45109.txt",
-    "when": "morning"
-  },
-  {
-    "source": "stoic",
-    "text": "Men are disturbed not by things, but by the views which they take of things.",
-    "by": "Epictetus",
-    "ref": "Enchiridion 5",
-    "tr": "Thomas Wentworth Higginson",
-    "url": "https://www.gutenberg.org/cache/epub/45109/pg45109.txt",
-    "when": "any"
-  },
-  {
-    "source": "stoic",
-    "text": "It is the action of an uninstructed person to reproach others for his own misfortunes; of one entering upon instruction, to reproach himself; and one perfectly instructed, to reproach neither others nor himself.",
-    "by": "Epictetus",
-    "ref": "Enchiridion 5",
-    "tr": "Thomas Wentworth Higginson",
-    "url": "https://www.gutenberg.org/cache/epub/45109/pg45109.txt",
-    "when": "evening"
-  },
-  {
-    "source": "stoic",
-    "text": "Demand not that events should happen as you wish; but wish them to happen as they do happen, and you will go on well.",
-    "by": "Epictetus",
-    "ref": "Enchiridion 8",
-    "tr": "Thomas Wentworth Higginson",
-    "url": "https://www.gutenberg.org/cache/epub/45109/pg45109.txt",
-    "when": "evening"
-  },
-  {
-    "source": "stoic",
-    "text": "But if you wish not to be disappointed in your desires, that is in your own power. Exercise, therefore, what is in your power.",
-    "by": "Epictetus",
-    "ref": "Enchiridion 14",
-    "tr": "Thomas Wentworth Higginson",
-    "url": "https://www.gutenberg.org/cache/epub/45109/pg45109.txt",
-    "when": "morning"
-  },
-  {
-    "source": "stoic",
-    "text": "For this is your business—to act well the given part, but to choose it belongs to another.",
-    "by": "Epictetus",
-    "ref": "Enchiridion 17",
-    "tr": "Thomas Wentworth Higginson",
-    "url": "https://www.gutenberg.org/cache/epub/45109/pg45109.txt",
-    "when": "morning"
-  },
-  {
-    "source": "stoic",
-    "text": "When, therefore, anyone provokes you, be assured that it is your own opinion which provokes you.",
-    "by": "Epictetus",
-    "ref": "Enchiridion 20",
-    "tr": "Thomas Wentworth Higginson",
-    "url": "https://www.gutenberg.org/cache/epub/45109/pg45109.txt",
-    "when": "any"
-  },
-  {
-    "source": "stoic",
-    "text": "Everything has two handles: one by which it may be borne, another by which it cannot.",
-    "by": "Epictetus",
-    "ref": "Enchiridion 43",
-    "tr": "Thomas Wentworth Higginson",
-    "url": "https://www.gutenberg.org/cache/epub/45109/pg45109.txt",
-    "when": "evening"
-  },
-  {
-    "source": "stoic",
-    "text": "This instant, then, think yourself worthy of living as a man grown up and a proficient.",
-    "by": "Epictetus",
-    "ref": "Enchiridion 50",
-    "tr": "Thomas Wentworth Higginson",
-    "url": "https://www.gutenberg.org/cache/epub/45109/pg45109.txt",
-    "when": "morning"
-  },
-  {
-    "source": "stoic",
-    "text": "Lay hold of to-day’s task, and you will not need to depend so much upon to-morrow’s. While we are postponing, life speeds by.",
-    "by": "Seneca",
-    "ref": "Letters 1",
-    "tr": "Richard M. Gummere",
-    "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_1",
-    "when": "morning"
-  },
-  {
-    "source": "stoic",
-    "text": "Nothing, Lucilius, is ours, except time.",
-    "by": "Seneca",
-    "ref": "Letters 1",
-    "tr": "Richard M. Gummere",
-    "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_1",
-    "when": "any"
-  },
-  {
-    "source": "stoic",
-    "text": "There are more things, Lucilius, likely to frighten us than there are to crush us; we suffer more often in imagination than in reality.",
-    "by": "Seneca",
-    "ref": "Letters 13",
-    "tr": "Richard M. Gummere",
-    "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_13",
-    "when": "any"
-  },
-  {
-    "source": "stoic",
-    "text": "…it is more important for you to keep the resolutions you have already made than to go on and make noble ones.",
-    "by": "Seneca",
-    "ref": "Letters 16",
-    "tr": "Richard M. Gummere",
-    "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_16",
-    "when": "morning"
-  },
-  {
-    "source": "stoic",
-    "text": "I am endeavouring to live every day as if it were a complete life.",
-    "by": "Seneca",
-    "ref": "Letters 61",
-    "tr": "Richard M. Gummere",
-    "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_61",
-    "when": "morning"
-  },
-  {
-    "source": "stoic",
-    "text": "I shall keep watching myself continually, and—a most useful habit—shall review each day. For this is what makes us wicked: that no one of us looks back over his own life.",
-    "by": "Seneca",
-    "ref": "Letters 83",
-    "tr": "Richard M. Gummere",
-    "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_83",
-    "when": "evening"
-  },
-  {
-    "source": "stoic",
-    "text": "Let us postpone nothing. Let us balance life’s account every day.",
-    "by": "Seneca",
-    "ref": "Letters 101",
-    "tr": "Richard M. Gummere",
-    "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_101",
-    "when": "evening"
-  },
-  {
-    "source": "stoic",
-    "text": "Whatever happens, assume that it was bound to happen, and do not be willing to rail at Nature.",
-    "by": "Seneca",
-    "ref": "Letters 107",
-    "tr": "Richard M. Gummere",
-    "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_107",
-    "when": "evening"
-  },
-  {
-    "source": "stoic",
-    "text": "…nothing is heavy if one accepts it with a light heart, and that nothing need provoke one’s anger if one does not add to one’s pile of troubles by getting angry.",
-    "by": "Seneca",
-    "ref": "Letters 123",
-    "tr": "Richard M. Gummere",
-    "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_123",
-    "when": "any"
-  },
-  {
-    "source": "gita",
-    "text": "The contacts of matter, O son of Kuntî, giving cold and heat, pleasure and pain, they come and go, impermanent; endure them bravely, O Bhârata.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 2.14",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_2",
-    "when": "evening"
-  },
-  {
-    "source": "gita",
-    "text": "Thy business is with the action only, never with its fruits; so let not the fruit of action be thy motive, nor be thou to inaction attached.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 2.47",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_2",
-    "when": "morning"
-  },
-  {
-    "source": "gita",
-    "text": "Perform action, O Dhananjaya, dwelling in union with the divine, renouncing attachments and balanced evenly in success and failure: equilibrium is called yoga.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 2.48",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_2",
-    "when": "morning"
-  },
-  {
-    "source": "gita",
-    "text": "Better one's own duty, though destitute of merit, than the duty of another, well discharged. Better death in the discharge of one's own duty; the duty of another is full of danger.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 3.35",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_3",
-    "when": "morning"
-  },
-  {
-    "source": "gita",
-    "text": "Let him raise the self by the Self and not let the self become depressed; for verily is the Self the friend of the self, and also the Self the self's enemy;",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 6.5",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_6",
-    "when": "any"
-  },
-  {
-    "source": "gita",
-    "text": "The man whom these torment not, O chief of men, balanced in pain and pleasure, steadfast, he is fitted for immortality.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 2.15",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_2",
-    "when": "evening"
-  },
-  {
-    "source": "gita",
-    "text": "United to the Pure Reason one abandoneth here both good and evil deeds; therefore cleave thou to yoga; yoga is skill in action.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 2.50",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_2",
-    "when": "morning"
-  },
-  {
-    "source": "gita",
-    "text": "He whose mind is free from anxiety amid pains, indifferent amid pleasures, loosed from passion, fear and anger, is called a sage of stable mind.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 2.56",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_2",
-    "when": "evening"
-  },
-  {
-    "source": "gita",
-    "text": "But the disciplined self, moving among sense-objects with senses free from attraction and repulsion, mastered by the Self, goeth to peace.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 2.64",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_2",
-    "when": "any"
-  },
-  {
-    "source": "gita",
-    "text": "He attaineth Peace, into whom all desires flow as rivers flow into the ocean, which is filled with water, but remaineth unmoved—not he who desireth desires.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 2.70",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_2",
-    "when": "evening"
-  },
-  {
-    "source": "gita",
-    "text": "Perform thou right action, for, action is superior to inaction, and, inactive, even the maintenance of thy body would not be possible.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 3.8",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_3",
-    "when": "morning"
-  },
-  {
-    "source": "gita",
-    "text": "Therefore, without attachment, constantly perform action which is duty, for, by performing action without attachment, man verily reacheth the Supreme.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 3.19",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_3",
-    "when": "morning"
-  },
-  {
-    "source": "gita",
-    "text": "Whatsoever a great man doeth, that other men also do; the standard he setteth up, by that the people go.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 3.21",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_3",
-    "when": "any"
-  },
-  {
-    "source": "gita",
-    "text": "Having abandoned attachment to the fruit of action, always content, nowhere seeking refuge, he is not doing anything, although doing actions.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 4.20",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_4",
-    "when": "evening"
-  },
-  {
-    "source": "gita",
-    "text": "Content with whatsoever he obtaineth without effort, free from the pairs of opposites, without envy, balanced in success and failure, though acting he is not bound.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 4.22",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_4",
-    "when": "evening"
-  },
-  {
-    "source": "gita",
-    "text": "He who acteth, placing all actions in the Eternal, abandoning attachment, is unaffected by sin as a lotus leaf by the waters.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 5.10",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_5",
-    "when": "any"
-  },
-  {
-    "source": "gita",
-    "text": "The harmonised man, having abandoned the fruit of action, attaineth to the eternal Peace; the non-harmonised, impelled by desire, attached to fruit, are bound.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 5.12",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_5",
-    "when": "evening"
-  },
-  {
-    "source": "gita",
-    "text": "With Reason firm, unperplexed, the knower of the Eternal established in the Eternal, neither rejoiceth on obtaining what is pleasant, nor sorroweth on obtaining what is unpleasant.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 5.20",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_5",
-    "when": "evening"
-  },
-  {
-    "source": "gita",
-    "text": "He that performeth such action as his duty, independently of the fruit of action, he is an ascetic, he is a Yogî, not he that is without fire, and without rites.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 6.1",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_6",
-    "when": "morning"
-  },
-  {
-    "source": "gita",
-    "text": "The higher Self of him who is Self-controlled and peaceful is uniform in cold and heat, pleasure and pain, as well as in honour and dishonour.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 6.7",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_6",
-    "when": "evening"
-  },
-  {
-    "source": "gita",
-    "text": "Yoga killeth out all pain for him who is regulated in eating and amusement, regulated in performing actions, regulated in sleeping and waking.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 6.17",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_6",
-    "when": "morning"
-  },
-  {
-    "source": "gita",
-    "text": "As a lamp in a windless place flickereth not, to such is likened the Yogî of subdued thought, absorbed in the yoga of the Self.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 6.19",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_6",
-    "when": "any"
-  },
-  {
-    "source": "gita",
-    "text": "As often as the wavering and unsteady mind goeth forth, so often reining it in, let him bring it under the control of the Self.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 6.26",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_6",
-    "when": "any"
-  },
-  {
-    "source": "gita",
-    "text": "Without doubt, O mighty-armed, the mind is hard to curb and restless; but it may be curbed by constant practice and by dispassion.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 6.35",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_6",
-    "when": "any"
-  },
-  {
-    "source": "gita",
-    "text": "Yoga is hard to attain, methinks, by a self that is uncontrolled; but by the Self-controlled it is attainable by properly directed energy.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 6.36",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_6",
-    "when": "morning"
-  },
-  {
-    "source": "gita",
-    "text": "He from whom the world doth not shrink away, who doth not shrink away from the world, freed from the anxieties of joy, anger, and fear, he is dear to me.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 12.15",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_12",
-    "when": "any"
-  },
-  {
-    "source": "gita",
-    "text": "He who performeth a prescribed action, saying, \"it ought to be done,\" O Arjuna, relinquishing attachment and also fruit, that relinquishment is regarded as pure.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 18.9",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_18",
-    "when": "morning"
-  },
-  {
-    "source": "gita",
-    "text": "Liberated from attachment, not egoistic, endued with firmness and confidence, unchanged by success or failure, that actor is called pure.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 18.26",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_18",
-    "when": "any"
-  },
-  {
-    "source": "gita",
-    "text": "Better is one's own duty though destitute of merits than the well-executed duty of another. He who doeth the duty laid down by his own nature incurreth not sin.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 18.47",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_18",
-    "when": "morning"
-  },
-  {
-    "source": "gita",
-    "text": "Congenital duty, O son of Kunti, though defective, ought not to be abandoned. All undertakings indeed are clouded by defects as fire by smoke.",
-    "by": "Bhagavad Gita",
-    "ref": "Bhagavad Gita 18.48",
-    "tr": "Annie Besant",
-    "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_18",
-    "when": "evening"
-  }
+ {
+  "source": "stoic",
+  "text": "Begin the morning by saying to thyself, I shall meet with the busybody, the ungrateful, arrogant, deceitful, envious, unsocial.",
+  "by": "Marcus Aurelius",
+  "ref": "Meditations 2.1",
+  "tr": "George Long",
+  "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
+  "when": "morning"
+ },
+ {
+  "source": "stoic",
+  "text": "Every moment think steadily as a Roman and a man to do what thou hast in hand with perfect and simple dignity, and feeling of affection, and freedom, and justice, and to give thyself relief from all other thoughts.",
+  "by": "Marcus Aurelius",
+  "ref": "Meditations 2.5",
+  "tr": "George Long",
+  "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
+  "when": "morning"
+ },
+ {
+  "source": "stoic",
+  "text": "…things do not touch the soul, for they are external and remain immovable; but our perturbations come only from the opinion which is within.",
+  "by": "Marcus Aurelius",
+  "ref": "Meditations 4.3",
+  "tr": "George Long",
+  "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
+  "when": "any"
+ },
+ {
+  "source": "stoic",
+  "text": "Do not act as if thou wert going to live ten thousand years. Death hangs over thee. While thou livest, while it is in thy power, be good.",
+  "by": "Marcus Aurelius",
+  "ref": "Meditations 4.17",
+  "tr": "George Long",
+  "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
+  "when": "morning"
+ },
+ {
+  "source": "stoic",
+  "text": "Accordingly, on every occasion a man should ask himself, Is this one of the unnecessary things?",
+  "by": "Marcus Aurelius",
+  "ref": "Meditations 4.24",
+  "tr": "George Long",
+  "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
+  "when": "morning"
+ },
+ {
+  "source": "stoic",
+  "text": "Be like the promontory against which the waves continually break, but it stands firm and tames the fury of the water around it.",
+  "by": "Marcus Aurelius",
+  "ref": "Meditations 4.49",
+  "tr": "George Long",
+  "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
+  "when": "any"
+ },
+ {
+  "source": "stoic",
+  "text": "In the morning when thou risest unwillingly, let this thought be present,--I am rising to the work of a human being.",
+  "by": "Marcus Aurelius",
+  "ref": "Meditations 5.1",
+  "tr": "George Long",
+  "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
+  "when": "morning"
+ },
+ {
+  "source": "stoic",
+  "text": "Be not disgusted, nor discouraged, nor dissatisfied, if thou dost not succeed in doing everything according to right principles, but when thou hast failed, return back again…",
+  "by": "Marcus Aurelius",
+  "ref": "Meditations 5.9",
+  "tr": "George Long",
+  "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
+  "when": "evening"
+ },
+ {
+  "source": "stoic",
+  "text": "The best way of avenging thyself is not to become like [the wrong-doer].",
+  "by": "Marcus Aurelius",
+  "ref": "Meditations 6.6",
+  "tr": "George Long",
+  "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
+  "when": "any"
+ },
+ {
+  "source": "stoic",
+  "text": "Do not disturb thyself by thinking of the whole of thy life.",
+  "by": "Marcus Aurelius",
+  "ref": "Meditations 8.36",
+  "tr": "George Long",
+  "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
+  "when": "evening"
+ },
+ {
+  "source": "stoic",
+  "text": "If thou art pained by any external thing, it is not this thing that disturbs thee, but thy own judgment about it. And it is in thy power to wipe out this judgment now.",
+  "by": "Marcus Aurelius",
+  "ref": "Meditations 8.47",
+  "tr": "George Long",
+  "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
+  "when": "evening"
+ },
+ {
+  "source": "stoic",
+  "text": "No longer talk at all about the kind of man that a good man ought to be, but be such.",
+  "by": "Marcus Aurelius",
+  "ref": "Meditations 10.16",
+  "tr": "George Long",
+  "url": "https://www.gutenberg.org/cache/epub/15877/pg15877.txt",
+  "when": "morning"
+ },
+ {
+  "source": "stoic",
+  "text": "There are things which are within our power, and there are things which are beyond our power.",
+  "by": "Epictetus",
+  "ref": "Enchiridion 1",
+  "tr": "Thomas Wentworth Higginson",
+  "url": "https://www.gutenberg.org/cache/epub/45109/pg45109.txt",
+  "when": "morning"
+ },
+ {
+  "source": "stoic",
+  "text": "Men are disturbed not by things, but by the views which they take of things.",
+  "by": "Epictetus",
+  "ref": "Enchiridion 5",
+  "tr": "Thomas Wentworth Higginson",
+  "url": "https://www.gutenberg.org/cache/epub/45109/pg45109.txt",
+  "when": "any"
+ },
+ {
+  "source": "stoic",
+  "text": "It is the action of an uninstructed person to reproach others for his own misfortunes; of one entering upon instruction, to reproach himself; and one perfectly instructed, to reproach neither others nor himself.",
+  "by": "Epictetus",
+  "ref": "Enchiridion 5",
+  "tr": "Thomas Wentworth Higginson",
+  "url": "https://www.gutenberg.org/cache/epub/45109/pg45109.txt",
+  "when": "evening"
+ },
+ {
+  "source": "stoic",
+  "text": "Demand not that events should happen as you wish; but wish them to happen as they do happen, and you will go on well.",
+  "by": "Epictetus",
+  "ref": "Enchiridion 8",
+  "tr": "Thomas Wentworth Higginson",
+  "url": "https://www.gutenberg.org/cache/epub/45109/pg45109.txt",
+  "when": "evening"
+ },
+ {
+  "source": "stoic",
+  "text": "But if you wish not to be disappointed in your desires, that is in your own power. Exercise, therefore, what is in your power.",
+  "by": "Epictetus",
+  "ref": "Enchiridion 14",
+  "tr": "Thomas Wentworth Higginson",
+  "url": "https://www.gutenberg.org/cache/epub/45109/pg45109.txt",
+  "when": "morning"
+ },
+ {
+  "source": "stoic",
+  "text": "For this is your business—to act well the given part, but to choose it belongs to another.",
+  "by": "Epictetus",
+  "ref": "Enchiridion 17",
+  "tr": "Thomas Wentworth Higginson",
+  "url": "https://www.gutenberg.org/cache/epub/45109/pg45109.txt",
+  "when": "morning"
+ },
+ {
+  "source": "stoic",
+  "text": "When, therefore, anyone provokes you, be assured that it is your own opinion which provokes you.",
+  "by": "Epictetus",
+  "ref": "Enchiridion 20",
+  "tr": "Thomas Wentworth Higginson",
+  "url": "https://www.gutenberg.org/cache/epub/45109/pg45109.txt",
+  "when": "any"
+ },
+ {
+  "source": "stoic",
+  "text": "Everything has two handles: one by which it may be borne, another by which it cannot.",
+  "by": "Epictetus",
+  "ref": "Enchiridion 43",
+  "tr": "Thomas Wentworth Higginson",
+  "url": "https://www.gutenberg.org/cache/epub/45109/pg45109.txt",
+  "when": "evening"
+ },
+ {
+  "source": "stoic",
+  "text": "This instant, then, think yourself worthy of living as a man grown up and a proficient.",
+  "by": "Epictetus",
+  "ref": "Enchiridion 50",
+  "tr": "Thomas Wentworth Higginson",
+  "url": "https://www.gutenberg.org/cache/epub/45109/pg45109.txt",
+  "when": "morning"
+ },
+ {
+  "source": "stoic",
+  "text": "Lay hold of to-day’s task, and you will not need to depend so much upon to-morrow’s. While we are postponing, life speeds by.",
+  "by": "Seneca",
+  "ref": "Letters 1",
+  "tr": "Richard M. Gummere",
+  "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_1",
+  "when": "morning"
+ },
+ {
+  "source": "stoic",
+  "text": "Nothing, Lucilius, is ours, except time.",
+  "by": "Seneca",
+  "ref": "Letters 1",
+  "tr": "Richard M. Gummere",
+  "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_1",
+  "when": "any"
+ },
+ {
+  "source": "stoic",
+  "text": "There are more things, Lucilius, likely to frighten us than there are to crush us; we suffer more often in imagination than in reality.",
+  "by": "Seneca",
+  "ref": "Letters 13",
+  "tr": "Richard M. Gummere",
+  "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_13",
+  "when": "any"
+ },
+ {
+  "source": "stoic",
+  "text": "…it is more important for you to keep the resolutions you have already made than to go on and make noble ones.",
+  "by": "Seneca",
+  "ref": "Letters 16",
+  "tr": "Richard M. Gummere",
+  "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_16",
+  "when": "morning"
+ },
+ {
+  "source": "stoic",
+  "text": "I am endeavouring to live every day as if it were a complete life.",
+  "by": "Seneca",
+  "ref": "Letters 61",
+  "tr": "Richard M. Gummere",
+  "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_61",
+  "when": "morning"
+ },
+ {
+  "source": "stoic",
+  "text": "I shall keep watching myself continually, and—a most useful habit—shall review each day. For this is what makes us wicked: that no one of us looks back over his own life.",
+  "by": "Seneca",
+  "ref": "Letters 83",
+  "tr": "Richard M. Gummere",
+  "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_83",
+  "when": "evening"
+ },
+ {
+  "source": "stoic",
+  "text": "Let us postpone nothing. Let us balance life’s account every day.",
+  "by": "Seneca",
+  "ref": "Letters 101",
+  "tr": "Richard M. Gummere",
+  "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_101",
+  "when": "evening"
+ },
+ {
+  "source": "stoic",
+  "text": "Whatever happens, assume that it was bound to happen, and do not be willing to rail at Nature.",
+  "by": "Seneca",
+  "ref": "Letters 107",
+  "tr": "Richard M. Gummere",
+  "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_107",
+  "when": "evening"
+ },
+ {
+  "source": "stoic",
+  "text": "…nothing is heavy if one accepts it with a light heart, and that nothing need provoke one’s anger if one does not add to one’s pile of troubles by getting angry.",
+  "by": "Seneca",
+  "ref": "Letters 123",
+  "tr": "Richard M. Gummere",
+  "url": "https://en.wikisource.org/wiki/Moral_letters_to_Lucilius/Letter_123",
+  "when": "any"
+ },
+ {
+  "source": "gita",
+  "text": "The contacts of matter, O son of Kuntî, giving cold and heat, pleasure and pain, they come and go, impermanent; endure them bravely, O Bhârata.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 2.14",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_2",
+  "when": "evening",
+  "plain": "Comfort and discomfort come and go. Ride them out calmly."
+ },
+ {
+  "source": "gita",
+  "text": "Thy business is with the action only, never with its fruits; so let not the fruit of action be thy motive, nor be thou to inaction attached.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 2.47",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_2",
+  "when": "morning",
+  "plain": "Focus on doing the work well, not on the result."
+ },
+ {
+  "source": "gita",
+  "text": "Perform action, O Dhananjaya, dwelling in union with the divine, renouncing attachments and balanced evenly in success and failure: equilibrium is called yoga.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 2.48",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_2",
+  "when": "morning",
+  "plain": "Do your work, and stay steady whether it goes well or badly."
+ },
+ {
+  "source": "gita",
+  "text": "Better one's own duty, though destitute of merit, than the duty of another, well discharged. Better death in the discharge of one's own duty; the duty of another is full of danger.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 3.35",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_3",
+  "when": "morning",
+  "plain": "Do your own work, even imperfectly, rather than someone else's perfectly."
+ },
+ {
+  "source": "gita",
+  "text": "Let him raise the self by the Self and not let the self become depressed; for verily is the Self the friend of the self, and also the Self the self's enemy;",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 6.5",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_6",
+  "when": "any",
+  "plain": "Lift yourself up. Don't put yourself down. You can be your own best friend or your own worst enemy."
+ },
+ {
+  "source": "gita",
+  "text": "The man whom these torment not, O chief of men, balanced in pain and pleasure, steadfast, he is fitted for immortality.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 2.15",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_2",
+  "when": "evening",
+  "plain": "If ups and downs don't shake you, you're ready for anything."
+ },
+ {
+  "source": "gita",
+  "text": "United to the Pure Reason one abandoneth here both good and evil deeds; therefore cleave thou to yoga; yoga is skill in action.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 2.50",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_2",
+  "when": "morning",
+  "plain": "Skill in action means doing the work without clinging to how it turns out."
+ },
+ {
+  "source": "gita",
+  "text": "He whose mind is free from anxiety amid pains, indifferent amid pleasures, loosed from passion, fear and anger, is called a sage of stable mind.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 2.56",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_2",
+  "when": "evening",
+  "plain": "A steady mind doesn't panic in bad times or get carried away in good ones."
+ },
+ {
+  "source": "gita",
+  "text": "But the disciplined self, moving among sense-objects with senses free from attraction and repulsion, mastered by the Self, goeth to peace.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 2.64",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_2",
+  "when": "any",
+  "plain": "Notice what pulls or pushes you, without being run by it. That's where calm comes from."
+ },
+ {
+  "source": "gita",
+  "text": "He attaineth Peace, into whom all desires flow as rivers flow into the ocean, which is filled with water, but remaineth unmoved—not he who desireth desires.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 2.70",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_2",
+  "when": "evening",
+  "plain": "Be like the ocean: desires flow in, and you stay calm."
+ },
+ {
+  "source": "gita",
+  "text": "Perform thou right action, for, action is superior to inaction, and, inactive, even the maintenance of thy body would not be possible.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 3.8",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_3",
+  "when": "morning",
+  "plain": "Doing something is better than doing nothing. Start."
+ },
+ {
+  "source": "gita",
+  "text": "Therefore, without attachment, constantly perform action which is duty, for, by performing action without attachment, man verily reacheth the Supreme.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 3.19",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_3",
+  "when": "morning",
+  "plain": "Keep doing what needs doing, without getting attached to the outcome."
+ },
+ {
+  "source": "gita",
+  "text": "Whatsoever a great man doeth, that other men also do; the standard he setteth up, by that the people go.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 3.21",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_3",
+  "when": "any",
+  "plain": "People follow what you do, not what you say. Set the example."
+ },
+ {
+  "source": "gita",
+  "text": "Having abandoned attachment to the fruit of action, always content, nowhere seeking refuge, he is not doing anything, although doing actions.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 4.20",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_4",
+  "when": "evening",
+  "plain": "Let go of the reward and you can work all day without feeling weighed down."
+ },
+ {
+  "source": "gita",
+  "text": "Content with whatsoever he obtaineth without effort, free from the pairs of opposites, without envy, balanced in success and failure, though acting he is not bound.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 4.22",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_4",
+  "when": "evening",
+  "plain": "Be content with what comes, steady in success and failure, and work stops feeling like a burden."
+ },
+ {
+  "source": "gita",
+  "text": "He who acteth, placing all actions in the Eternal, abandoning attachment, is unaffected by sin as a lotus leaf by the waters.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 5.10",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_5",
+  "when": "any",
+  "plain": "Work without clinging, and setbacks roll off you like water off a lotus leaf."
+ },
+ {
+  "source": "gita",
+  "text": "The harmonised man, having abandoned the fruit of action, attaineth to the eternal Peace; the non-harmonised, impelled by desire, attached to fruit, are bound.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 5.12",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_5",
+  "when": "evening",
+  "plain": "Chasing results keeps you restless. Letting go of them brings peace."
+ },
+ {
+  "source": "gita",
+  "text": "With Reason firm, unperplexed, the knower of the Eternal established in the Eternal, neither rejoiceth on obtaining what is pleasant, nor sorroweth on obtaining what is unpleasant.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 5.20",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_5",
+  "when": "evening",
+  "plain": "Don't get too high on good news or too low on bad news."
+ },
+ {
+  "source": "gita",
+  "text": "He that performeth such action as his duty, independently of the fruit of action, he is an ascetic, he is a Yogî, not he that is without fire, and without rites.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 6.1",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_6",
+  "when": "morning",
+  "plain": "Doing your duty without chasing the reward is real discipline."
+ },
+ {
+  "source": "gita",
+  "text": "The higher Self of him who is Self-controlled and peaceful is uniform in cold and heat, pleasure and pain, as well as in honour and dishonour.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 6.7",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_6",
+  "when": "evening",
+  "plain": "Self-control keeps you steady through heat and cold, praise and blame."
+ },
+ {
+  "source": "gita",
+  "text": "Yoga killeth out all pain for him who is regulated in eating and amusement, regulated in performing actions, regulated in sleeping and waking.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 6.17",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_6",
+  "when": "morning",
+  "plain": "Balance prevents burnout: eat, play, work and sleep in moderation."
+ },
+ {
+  "source": "gita",
+  "text": "As a lamp in a windless place flickereth not, to such is likened the Yogî of subdued thought, absorbed in the yoga of the Self.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 6.19",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_6",
+  "when": "any",
+  "plain": "Aim for a focused mind, steady like a flame where there's no wind."
+ },
+ {
+  "source": "gita",
+  "text": "As often as the wavering and unsteady mind goeth forth, so often reining it in, let him bring it under the control of the Self.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 6.26",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_6",
+  "when": "any",
+  "plain": "When your mind wanders, gently bring it back. Again and again."
+ },
+ {
+  "source": "gita",
+  "text": "Without doubt, O mighty-armed, the mind is hard to curb and restless; but it may be curbed by constant practice and by dispassion.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 6.35",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_6",
+  "when": "any",
+  "plain": "The mind is restless and hard to control, but practice and letting go make it easier."
+ },
+ {
+  "source": "gita",
+  "text": "Yoga is hard to attain, methinks, by a self that is uncontrolled; but by the Self-controlled it is attainable by properly directed energy.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 6.36",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_6",
+  "when": "morning",
+  "plain": "Focus is hard without self-control, but steady, well-aimed effort gets you there."
+ },
+ {
+  "source": "gita",
+  "text": "He from whom the world doth not shrink away, who doth not shrink away from the world, freed from the anxieties of joy, anger, and fear, he is dear to me.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 12.15",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_12",
+  "when": "any",
+  "plain": "Don't trouble others, don't be troubled by them, and stay free of anxiety, anger and fear."
+ },
+ {
+  "source": "gita",
+  "text": "He who performeth a prescribed action, saying, \"it ought to be done,\" O Arjuna, relinquishing attachment and also fruit, that relinquishment is regarded as pure.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 18.9",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_18",
+  "when": "morning",
+  "plain": "Do it because it needs doing, not for the reward."
+ },
+ {
+  "source": "gita",
+  "text": "Liberated from attachment, not egoistic, endued with firmness and confidence, unchanged by success or failure, that actor is called pure.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 18.26",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_18",
+  "when": "any",
+  "plain": "Work without ego, with patience and confidence, unchanged by success or failure."
+ },
+ {
+  "source": "gita",
+  "text": "Better is one's own duty though destitute of merits than the well-executed duty of another. He who doeth the duty laid down by his own nature incurreth not sin.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 18.47",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_18",
+  "when": "morning",
+  "plain": "Your own path, done imperfectly, beats copying someone else's perfectly."
+ },
+ {
+  "source": "gita",
+  "text": "Congenital duty, O son of Kunti, though defective, ought not to be abandoned. All undertakings indeed are clouded by defects as fire by smoke.",
+  "by": "Bhagavad Gita",
+  "ref": "Bhagavad Gita 18.48",
+  "tr": "Annie Besant",
+  "url": "https://en.wikisource.org/wiki/Bhagavad-Gita_(Besant_4th)/Discourse_18",
+  "when": "evening",
+  "plain": "Every task has flaws, like fire has smoke. Don't drop your work because it isn't perfect."
+ }
 ]

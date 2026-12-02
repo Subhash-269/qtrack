@@ -3,14 +3,6 @@ import { useState, useEffect, useRef } from "react";
 import * as db from "./storage";
 import { EMPTY_ENTRY } from "./journal";
 
-// Quote source setting (saved to the account)
-export function useQuoteSource() {
-  const [source, setSource] = useState("mixed");
-  useEffect(() => { db.getQuoteSource().then(setSource).catch(() => {}); }, []);
-  const change = async (s) => { const prev = source; setSource(s); try { await db.setQuoteSource(s); } catch { setSource(prev); } };
-  return [source, change];
-}
-
 // Loads one day's entry and saves edits a moment after typing stops
 export function useJournalEntry(date) {
   const [entry, setEntry] = useState(null);
