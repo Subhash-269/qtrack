@@ -115,6 +115,8 @@ export default function RoomView({ fr, tasks: projectTasks, projects, pendingCod
   const [allTasks, setAllTasks] = useState(null)
   useEffect(() => { db.getOpenTasks().then(setAllTasks).catch(() => setAllTasks(null)) }, [])
   const tasks = allTasks || projectTasks
+  const [doneNote, setDoneNote] = useState(null)
+  useEffect(() => { if (!doneNote) return; const id = setTimeout(() => setDoneNote(null), 5000); return () => clearTimeout(id) }, [doneNote])
   const [copied, setCopied] = useState(false)
   const [note, setNote] = useState('')
   const [confirmLeave, setConfirmLeave] = useState(false)
@@ -145,6 +147,12 @@ export default function RoomView({ fr, tasks: projectTasks, projects, pendingCod
         <ShareToggle me={me} setMe={fr.setMe} />
       </div>
       {me.task && <TaskSteps key={me.task.id} taskId={me.task.id} />}
+      {me.task && <button onClick={async () => {
+        const t = me.task
+        try { await db.updateIssueStatus(t.id, 'done'); fr.setMe({ task: null }); setAllTasks(list => list ? list.filter(x => x.id !== t.id) : list); setDoneNote(`Done: ${t.title}. Pick your next task.`) }
+        catch (e) { alert("Couldn't mark it done: " + (e.message || e)) }
+      }} style={{ ...btn, alignSelf: 'center' }}>✓ Mark “{me.task.title.length > 28 ? me.task.title.slice(0, 28) + '…' : me.task.title}” done</button>}
+      {doneNote && <div role="status" style={{ fontSize: 12, color: 'var(--green)' }}>{doneNote}</div>}
       {fr.canControl
         ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
             {room.state === 'running'
