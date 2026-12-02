@@ -144,7 +144,9 @@ export default function App({ session }) {
   // Focus rooms: an invite link (/room/<code>) opens the join screen, even after signing in
   const [roomInvite, setRoomInvite] = useState(() => { try { return sessionStorage.getItem("qtrack_room_join"); } catch { return null; } });
   useEffect(() => { try { sessionStorage.removeItem("qtrack_room_join"); } catch { /* storage blocked */ } if (window.location.pathname.startsWith("/room/")) window.history.replaceState({}, "", "/"); }, []);
+  const aloneRef = useRef(null); // set below, once the timer helpers exist
   const fr = useFocusRoom({
+    onAlone: (snap) => aloneRef.current?.(snap),
     userId: session.user.id,
     defaultName: (session.user.user_metadata?.full_name || "").split(" ")[0] || (session.user.email || "").split("@")[0],
     onLogFocus: async (secs, task) => {
@@ -231,7 +233,9 @@ export default function App({ session }) {
       setTmr({ st: "idle", left: DUR.work, total: DUR.work, type: "work", done: p.done, tType: p.tType, tId: p.tId, pid: p.pid, startedAt: null, quickDone: true });
       return;
     }
-    if (p.type === "work") { try { await db.saveFocusSession(p.pid || activeProjectId, p.tType === "issue" ? p.tId : null, p.tType === "test" ? p.tId : null, p.type, p.total, p.tType === "study" ? "study" : "focus", p.studyTopic || ""); loadToday(); } catch (e) { console.error(e); } }
+    // Only the part not logged already (a task switch or a focus room logs its own share)
+    const workSecs = p.total - (p.taskOffset || 0);
+    if (p.type === "work" && workSecs >= 10) { try { await db.saveFocusSession(p.pid || activeProjectId, p.tType === "issue" ? p.tId : null, p.tType === "test" ? p.tId : null, p.type, workSecs, p.tType === "study" ? "study" : "focus", p.studyTopic || ""); loadToday(); } catch (e) { console.error(e); } }
     // Long break only after 4 in a row: a long gap before this pomodoro means the run starts again
     let nt, nc;
     if (p.type === "work") { const startMs = Date.now() - p.total * 1000; ({ type: nt, done: nc } = afterWork(p.done, startMs, lastFocusEnd(daySessionsRef.current, startMs))); }
@@ -268,6 +272,18 @@ export default function App({ session }) {
     try { await db.saveManualSession(activeProjectId, taskType === "issue" ? taskId : null, taskType === "test" ? taskId : null, startTime, endTime); loadToday(); } catch (e) { console.error(e); throw e; }
   };
 
+  // Last one in a focus room: leave it and carry on with the solo timer from the same point
+  aloneRef.current = async (snap) => {
+    await fr.leave();
+    const type = snap.phase === "work" ? "work" : snap.phase;
+    const elapsed = snap.total - snap.left;
+    setTmr({ st: snap.running ? "running" : "paused", left: snap.left, total: snap.total, type, done: type === "work" ? Math.max(0, (snap.round || 1) - 1) : (snap.round || 0),
+      tType: snap.task ? "issue" : null, tId: snap.task?.id || null, pid: snap.task?.project_id || activeProjectId,
+      startedAt: snap.running ? new Date(Date.now() - elapsed * 1000).toISOString() : null, pauseReason: null, pausedAt: snap.running ? null : new Date().toISOString(), taskOffset: elapsed });
+    setSoloStopped(null); setRoomAlone(snap.name);
+  };
+  const [roomAlone, setRoomAlone] = useState(null);
+  useEffect(() => { if (!roomAlone) return; const id = setTimeout(() => setRoomAlone(null), 8000); return () => clearTimeout(id); }, [roomAlone]);
   // One timer at a time: while your focus room's timer runs, the solo timer stops (its time is saved)
   const [soloStopped, setSoloStopped] = useState(null);
   const roomRunning = fr.room?.state === "running";
@@ -503,6 +519,7 @@ export default function App({ session }) {
             👥 {fr.room.name} <span style={{ fontFamily: "'SF Mono', monospace", color: fr.room.phase === "work" ? SC.work : SC.short_break }}>{FMT(fr.clock.left)}</span>
           </button>
         )}
+        {roomAlone && <div role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: mobile ? 132 : 56, zIndex: 130, background: "var(--raise2)", border: "1px solid var(--dim)", borderRadius: 8, padding: "9px 14px", fontSize: 12, color: "var(--text)", maxWidth: "calc(100vw - 32px)" }}>Everyone left {roomAlone}. Continuing on your own; your time keeps counting.</div>}
         {soloStopped && <div role="status" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: mobile ? 132 : 56, zIndex: 130, background: "var(--raise2)", border: "1px solid var(--dim)", borderRadius: 8, padding: "9px 14px", fontSize: 12, color: "var(--text)", maxWidth: "calc(100vw - 32px)" }}>Solo timer stopped. You're focusing in {soloStopped}.</div>}
         {/* Music dock */}
         {!meetingFocus && !mobile && <div style={{ background: "var(--side)", borderTop: "1px solid var(--surface)", padding: "4px 20px", flexShrink: 0 }}>
