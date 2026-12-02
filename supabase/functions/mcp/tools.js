@@ -6,7 +6,7 @@ import { dayBounds, getToday, searchTasks, getFocusStats } from '../_shared/toda
 import {
   UserError, WRITE_LIMIT_PER_HOUR, getTimer, startFocus, pauseFocus, resumeFocus, stopFocus,
   addTask, addToQueue, captureNote, deleteTask, updateTask, logFocus, replanDay, breakDownTask, planWeek, weekSummary, undoCall, writesAllowed, writesInLastHour,
-  listProjects, setProjectArchived,
+  listProjects, setProjectArchived, listMeetings, addMeeting, updateMeeting, deleteMeeting,
 } from '../_shared/actions.js'
 
 const tzField = (z) => z.string().optional().describe('IANA timezone of the user, e.g. "America/New_York". Defaults to UTC. Decides what "today" means.')
@@ -34,7 +34,7 @@ export const TOOLS = {
         timezone: tz,
         up_next: t.queue.map(q => ({ ...compactTask(q.item), project: project(q.project_id) })),
         due: t.due.map(r => ({ ...compactTask(r), project: project(r.project_id), overdue: r.due_date < t.today })),
-        meetings: t.meetings.map(m => ({ id: m.id, title: m.title, start_time: m.start_time, end_time: m.end_time, attended: !!m.attended, project: project(m.project_id) })),
+        meetings: t.meetings.map(m => ({ id: m.id, meeting_id: m.id, title: m.title, start_time: m.start_time, end_time: m.end_time, attended: !!m.attended, project: project(m.project_id) })),
         scribbles: t.scribbles.map(n => ({ id: n.id, text: n.content || n.title, created_at: n.created_at, project: project(n.project_id) })),
         planned_today: (t.planned || []).map(r => ({ ...compactTask(r), project: project(r.project_id) })),
         planned_earlier_not_done: (t.slipped || []).map(r => ({ ...compactTask(r), planned_for: r.planned_for, project: project(r.project_id) })),
@@ -258,11 +258,69 @@ export const TOOLS = {
     description: 'Record focus time the user did without the timer, on a task or test case, ending at ended_at (default now): either a number of 25-min pomodoros, or exact minutes (split into pomodoros plus the rest). Use start_focus instead for work that is about to start. Undo removes them.',
     input: (z) => ({
       task_id: z.string().describe('Id of the task or test case'),
-      pomodoros: z.number().int().min(1).max(8).optional().describe('How many, default 1'),
-      minutes: z.number().int().min(1).max(480).optional().describe('Exact minutes instead of pomodoros, e.g. 40'),
+      pomodoros: z.coerce.number().int().min(1).max(8).optional().describe('How many, default 1'),
+      minutes: z.coerce.number().int().min(1).max(480).optional().describe('Exact minutes instead of pomodoros, e.g. 40'),
       ended_at: z.string().optional().describe('When the last one ended, ISO 8601 with timezone. Default now'),
     }),
     run: ({ client, userId }, args) => logFocus(client, userId, args),
+  },
+
+  list_meetings: {
+    scope: 'read',
+    title: 'List meetings',
+    description: 'Meetings (classes, calls, office hours, events) between two dates, across projects, with their meeting_id, times (24-hour, the user’s local clock), whether cancelled or attended, and notes. Default: today and the next 6 days.',
+    input: (z) => ({
+      from: z.string().optional().describe('First day, YYYY-MM-DD. Default today'),
+      to: z.string().optional().describe('Last day, YYYY-MM-DD. Default 6 days after from'),
+      timezone: tzField(z),
+    }),
+    run: ({ client, userId }, { from, to, timezone }) => {
+      const start = from || dayBounds(timezone).date
+      const d = new Date(start + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 6)
+      return listMeetings(client, userId, { from: start, to: to || d.toISOString().slice(0, 10) })
+    },
+  },
+
+  add_meeting: {
+    scope: 'write',
+    title: 'Add meeting',
+    description: 'Put a meeting, class or event on the calendar: one occurrence with a date and start/end times in the user’s local 24-hour time. For something that repeats, add each date it happens (ask how many weeks first). Says if it overlaps another meeting. An identical one (same title, day and start) is not added twice. Use this rather than a task for things that happen at a set time.',
+    input: (z) => ({
+      title: z.string().min(1).max(200),
+      date: z.string().describe('YYYY-MM-DD'),
+      start: z.string().describe('HH:MM, 24-hour, e.g. 15:00'),
+      end: z.string().describe('HH:MM, 24-hour, after start'),
+      project: z.string().optional().describe('Project name (or part of it). Default: the one used most recently'),
+      notes: z.string().max(4000).optional().describe('Agenda or notes'),
+    }),
+    run: ({ client, userId }, args) => addMeeting(client, userId, args),
+  },
+
+  update_meeting: {
+    scope: 'write',
+    title: 'Update meeting',
+    description: 'Change a meeting by meeting_id (from list_meetings or get_today): rename, move (date, start, end), cancel or un-cancel, mark attended, replace its notes, or add_note to append a line to them. Only the fields you pass change. Undo puts the old values back.',
+    input: (z) => ({
+      meeting_id: z.string(),
+      title: z.string().min(1).max(200).optional(),
+      date: z.string().optional().describe('YYYY-MM-DD'),
+      start: z.string().optional().describe('HH:MM, 24-hour'),
+      end: z.string().optional().describe('HH:MM, 24-hour'),
+      cancelled: z.boolean().optional(),
+      attended: z.boolean().optional(),
+      notes: z.string().max(8000).optional().describe('Replaces the notes'),
+      add_note: z.string().max(4000).optional().describe('Appended to the notes on a new line'),
+    }),
+    run: ({ client, userId }, args) => updateMeeting(client, userId, args),
+  },
+
+  delete_meeting: {
+    scope: 'write',
+    destructive: true,
+    title: 'Delete meeting',
+    description: 'Permanently delete one meeting occurrence by meeting_id. Prefer update_meeting with cancelled: true when it simply isn’t happening; confirm with the user before deleting. Undo restores it for 10 minutes.',
+    input: (z) => ({ meeting_id: z.string() }),
+    run: ({ client, userId }, args) => deleteMeeting(client, userId, args),
   },
 
   delete_task: {

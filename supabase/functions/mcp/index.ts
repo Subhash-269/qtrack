@@ -11,7 +11,7 @@ import { z } from 'npm:zod@4.3.6'
 
 import { TOOLS, callTool } from './tools.js'
 
-const VERSION = '0.8.0'
+const VERSION = '0.9.0'
 
 Deno.serve(
   pipeline(

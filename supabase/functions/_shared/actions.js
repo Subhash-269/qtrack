@@ -573,3 +573,90 @@ export async function writesAllowed(client, userId) {
 export async function writesInLastHour(client, userId, now = Date.now()) {
   return many(await client.from('mcp_calls').select('id').eq('user_id', userId).eq('scope', 'write').gte('created_at', iso(now - 3600000))).length
 }
+
+// ---------- meetings ----------
+// A meeting is one occurrence: a date plus local start/end times (wall clock, no time zone, as the
+// app stores them). Notes from the meeting go in meeting_notes on that occurrence.
+
+const MEETING_COLS = 'id, project_id, title, meeting_date, start_time, end_time, cancelled, attended, meeting_notes, speaker, track'
+const YMD = /^\d{4}-\d{2}-\d{2}$/
+const HM = /^([01]\d|2[0-3]):[0-5]\d$/
+const hm = (t) => (t || '').slice(0, 5)
+const meetingOut = (m, names) => ({ meeting_id: m.id, title: m.title, date: m.meeting_date, start: hm(m.start_time), end: hm(m.end_time), project: names?.[m.project_id] ?? undefined, cancelled: !!m.cancelled, attended: !!m.attended, notes: m.meeting_notes || '' })
+function checkTimes(date, start, end) {
+  if (date !== undefined && !YMD.test(date)) throw new UserError(`"${date}" isn't a date. Use YYYY-MM-DD.`)
+  for (const t of [start, end]) if (t !== undefined && !HM.test(t)) throw new UserError(`"${t}" isn't a time. Use 24-hour HH:MM, e.g. 15:30.`)
+  if (start && end && end <= start) throw new UserError('The meeting has to end after it starts.')
+}
+async function meetingById(client, userId, id) {
+  const m = one(await client.from('meetings').select('*').eq('user_id', userId).eq('id', id).maybeSingle())
+  if (!m) throw new UserError(`No meeting with id ${id}. Use list_meetings to find it.`)
+  return m
+}
+// Other meetings that day that overlap [start, end)
+async function clashes(client, userId, date, start, end, exceptId) {
+  const day = many(await client.from('meetings').select('id, title, start_time, end_time, cancelled').eq('user_id', userId).eq('meeting_date', date))
+  return day.filter(m => m.id !== exceptId && !m.cancelled && hm(m.start_time) < end && hm(m.end_time) > start)
+}
+
+export async function listMeetings(client, userId, { from, to }) {
+  checkTimes(from); checkTimes(to)
+  if (to < from) throw new UserError('"to" has to be on or after "from".')
+  const names = Object.fromEntries((await projects(client, userId, { includeArchived: true })).map(p => [p.id, p.name]))
+  const list = many(await client.from('meetings').select(MEETING_COLS).eq('user_id', userId).gte('meeting_date', from).lte('meeting_date', to).order('meeting_date', { ascending: true }))
+    .sort((a, b) => (a.meeting_date + hm(a.start_time)).localeCompare(b.meeting_date + hm(b.start_time)))
+  const live = list.filter(m => !m.cancelled).length
+  return { summary: `${live} meeting${live === 1 ? '' : 's'} from ${from} to ${to}${list.length > live ? ` (${list.length - live} cancelled)` : ''}.`, data: { meetings: list.map(m => meetingOut(m, names)) } }
+}
+
+export async function addMeeting(client, userId, { title, date, start, end, project, notes }) {
+  if (!title?.trim()) throw new UserError('Give the meeting a title.')
+  checkTimes(date, start, end)
+  const p = await resolveProject(client, userId, project)
+  // Same title, day and time already there: don't add it twice
+  const same = many(await client.from('meetings').select('*').eq('user_id', userId).eq('meeting_date', date)).find(m => m.title.trim().toLowerCase() === title.trim().toLowerCase() && hm(m.start_time) === start && !m.cancelled)
+  if (same) return { summary: `"${same.title}" is already on ${date} at ${start}.`, data: { ...meetingOut(same), already_there: true }, undo: null }
+  const overlap = await clashes(client, userId, date, start, end)
+  const m = one(await client.from('meetings').insert({ user_id: userId, project_id: p.id, title: title.trim(), meeting_date: date, start_time: start, end_time: end, speaker: '', track: '', meeting_notes: notes?.trim() || '' }).select().single())
+  return {
+    summary: `Added "${m.title}" on ${date}, ${start}–${end}, in ${p.name}.${overlap.length ? ` It overlaps ${overlap.map(o => `"${o.title}" (${hm(o.start_time)}–${hm(o.end_time)})`).join(', ')}.` : ''}`,
+    data: { ...meetingOut(m), project: p.name, overlaps: overlap.map(o => o.title) },
+    undo: [{ op: 'delete', table: 'meetings', id: m.id }],
+  }
+}
+
+export async function updateMeeting(client, userId, { meeting_id, title, date, start, end, cancelled, attended, notes, add_note }) {
+  const m = await meetingById(client, userId, meeting_id)
+  checkTimes(date, start, end)
+  const values = {}
+  if (title !== undefined) { if (!title.trim()) throw new UserError("The title can't be empty."); values.title = title.trim() }
+  if (date !== undefined) values.meeting_date = date
+  if (start !== undefined) values.start_time = start
+  if (end !== undefined) values.end_time = end
+  if (cancelled !== undefined) values.cancelled = !!cancelled
+  if (attended !== undefined) values.attended = !!attended
+  if (notes !== undefined) values.meeting_notes = notes
+  if (add_note?.trim()) values.meeting_notes = [(values.meeting_notes ?? m.meeting_notes ?? '').trim(), add_note.trim()].filter(Boolean).join('\n')
+  const s = values.start_time ?? hm(m.start_time), e = values.end_time ?? hm(m.end_time)
+  if (e <= s) throw new UserError('The meeting has to end after it starts.')
+  const cur = (k) => k.endsWith('_time') ? hm(m[k]) : m[k]
+  const changed = Object.keys(values).filter(k => String(values[k] ?? '') !== String(cur(k) ?? ''))
+  if (!changed.length) return { summary: `"${m.title}" already looks like that; nothing changed.`, data: { ...meetingOut(m), changed: [] }, undo: null }
+  const before = Object.fromEntries(changed.map(k => [k, m[k]]))
+  const after = one(await client.from('meetings').update(Object.fromEntries(changed.map(k => [k, values[k]]))).eq('id', m.id).eq('user_id', userId).select().single())
+  const moved = changed.some(k => ['meeting_date', 'start_time', 'end_time'].includes(k))
+  const overlap = moved && !after.cancelled ? await clashes(client, userId, after.meeting_date, hm(after.start_time), hm(after.end_time), m.id) : []
+  const words = { title: 'renamed', meeting_date: 'moved', start_time: 'moved', end_time: 'moved', cancelled: after.cancelled ? 'cancelled' : 'back on', attended: after.attended ? 'marked attended' : 'marked not attended', meeting_notes: 'notes updated' }
+  return {
+    summary: `"${after.title}": ${[...new Set(changed.map(k => words[k]))].join(', ')}${moved ? ` (${after.meeting_date}, ${hm(after.start_time)}–${hm(after.end_time)})` : ''}.${overlap.length ? ` It overlaps ${overlap.map(o => `"${o.title}"`).join(', ')}.` : ''}`,
+    data: { ...meetingOut(after), changed: changed.map(k => ({ meeting_date: 'date', start_time: 'start', end_time: 'end', meeting_notes: 'notes' }[k] || k)) },
+    undo: [{ op: 'update', table: 'meetings', id: m.id, values: before }],
+  }
+}
+
+export async function deleteMeeting(client, userId, { meeting_id }) {
+  const m = await meetingById(client, userId, meeting_id)
+  one(await client.from('meetings').delete().eq('id', m.id).eq('user_id', userId))
+  const row = { ...m }; delete row.user_id
+  return { summary: `Deleted "${m.title}" on ${m.meeting_date}.`, data: { meeting_id: m.id, title: m.title, date: m.meeting_date }, undo: [{ op: 'insert', table: 'meetings', rows: [row] }] }
+}

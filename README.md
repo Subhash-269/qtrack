@@ -125,12 +125,13 @@ Then run `/mcp`, pick `qtrack`, and approve access. In Claude.ai or Claude Deskt
 | Reads | Changes |
 |---|---|
 | `get_today`: up next, due, meetings, scribbles | `start_focus` / `pause_focus` / `resume_focus` / `stop_focus` |
-| `search_tasks`: find a task by name | `add_task`, `add_to_queue`, `capture_note` |
+| `search_tasks`: find a task by name (with its description) | `add_task`, `add_to_queue`, `capture_note` |
 | `get_focus_stats`: today or the last 7 days | `update_task`: status, priority, due date, title |
 | `get_timer`: what's running right now | `break_down_task`: write small steps into the checklist |
 | `list_projects` | `replan_day`: move leftovers to today / tomorrow / later / let go |
 | `get_week`: planned days, unplanned tasks, deadlines | `plan_week`: put tasks on days for the week |
-| | `log_focus`: record pomodoros done without the timer |
+| `list_meetings`: meetings between two dates | `log_focus`: record pomodoros or exact minutes done without the timer |
+| | `add_meeting`, `update_meeting` (move, cancel, attended, notes), `delete_meeting` |
 | | `archive_project` / `restore_project`, `delete_task`, `undo` |
 
 **Safety**

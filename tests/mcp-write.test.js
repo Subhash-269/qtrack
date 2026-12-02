@@ -431,3 +431,39 @@ describe('undo', () => {
     expect(orig.undone_at).toBeTruthy()
   })
 })
+
+describe('meetings', () => {
+  beforeEach(allowWrites)
+  const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
+
+  it('adds, lists, moves, notes, cancels and deletes a meeting, with undo', async () => {
+    const date = day(2)
+    const add = await call('add_meeting', { title: 'Capstone sync', date, start: '15:00', end: '15:30', notes: 'Agenda: HW11' })
+    expect(add.summary).toMatch(/^Added "Capstone sync"/)
+    const id = add.data.meeting_id
+    const again = await call('add_meeting', { title: 'capstone sync', date, start: '15:00', end: '15:30' })
+    expect(again.data.already_there).toBe(true)
+    const list = await call('list_meetings', { from: date, to: date })
+    expect(list.data.meetings.find(m => m.meeting_id === id)).toMatchObject({ start: '15:00', end: '15:30', notes: 'Agenda: HW11' })
+    const moved = await call('update_meeting', { meeting_id: id, start: '16:00', end: '16:45', add_note: 'Moved by Claude' })
+    expect(moved.summary).toMatch(/moved, notes updated/)
+    expect(moved.data.notes).toBe('Agenda: HW11\nMoved by Claude')
+    await call('undo', { undo_id: moved.data.undo_id })
+    expect((await call('list_meetings', { from: date, to: date })).data.meetings.find(m => m.meeting_id === id).start).toBe('15:00')
+    const cancel = await call('update_meeting', { meeting_id: id, cancelled: true })
+    expect(cancel.summary).toMatch(/cancelled/)
+    const del = await call('delete_meeting', { meeting_id: id })
+    expect((await call('list_meetings', { from: date, to: date })).data.meetings.some(m => m.meeting_id === id)).toBe(false)
+    await call('undo', { undo_id: del.data.undo_id })
+    expect((await call('list_meetings', { from: date, to: date })).data.meetings.some(m => m.meeting_id === id)).toBe(true)
+  })
+
+  it('warns about overlaps and refuses bad times', async () => {
+    const date = day(3)
+    await call('add_meeting', { title: 'Office hours', date, start: '10:00', end: '11:00' })
+    const b = await call('add_meeting', { title: 'Standup', date, start: '10:30', end: '10:45' })
+    expect(b.summary).toMatch(/overlaps "Office hours"/)
+    await expect(call('add_meeting', { title: 'X', date, start: '3pm', end: '16:00' })).rejects.toThrow(/24-hour/)
+    await expect(call('add_meeting', { title: 'X', date, start: '16:00', end: '15:00' })).rejects.toThrow(/end after/)
+  })
+})
