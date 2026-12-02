@@ -4,6 +4,7 @@ import * as db from "./storage";
 import TodayView from "./views/TodayView";
 import AssistantView from "./views/AssistantView";
 import WeekView from "./views/WeekView";
+import MeetingPanel from "./components/MeetingPanel";
 import RoomView from "./views/RoomView";
 import JournalView from "./views/JournalView";
 import useFocusRoom from "./useFocusRoom";
@@ -125,7 +126,7 @@ export default function App({ session }) {
   const [filterType, setFilterType] = useState("all"); const [filterFile, setFilterFile] = useState("all"); const [filterPriority, setFilterPriority] = useState("all"); const [searchQ, setSearchQ] = useState(""); const [expandedTC, setExpandedTC] = useState(null);
   const [loading, setLoading] = useState(true); const [todaySessions, setTodaySessions] = useState([]); const [allSessions, setAllSessions] = useState([]);
   const [tmr, setTmr] = useState({ st: "idle", left: DUR.work, total: DUR.work, type: "work", done: 0, tType: null, tId: null, startedAt: null, pauseReason: null, pausedAt: null });
-  const [notes, setNotes] = useState([]); const [columns, setColumns] = useState([]); const [cards, setCards] = useState([]); const [viewingNoteId, setViewingNoteId] = useState(null); const [queue, setQueue] = useState([]); const [meetings, setMeetings] = useState([]); const [meetingFocus, setMeetingFocus] = useState(null);
+  const [notes, setNotes] = useState([]); const [columns, setColumns] = useState([]); const [cards, setCards] = useState([]); const [viewingNoteId, setViewingNoteId] = useState(null); const [queue, setQueue] = useState([]); const [meetings, setMeetings] = useState([]); const [meetingFocus, setMeetingFocus] = useState(null); const [openMeetingId, setOpenMeetingId] = useState(null);
   const [showTutorial, setShowTutorial] = useState(false);
   const [people, setPeople] = useState([]);
   const [newsCache, setNewsCache] = useState([]);
@@ -463,8 +464,8 @@ export default function App({ session }) {
               <button onClick={() => { markNewsSeen(); setNews([]); }} style={{ background: "none", border: "1px solid var(--dim)", borderRadius: 6, padding: "3px 10px", fontSize: 12, color: "var(--soft)", cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" }}>Got it</button>
             </div>
           )}
-          {view === "week" && <WeekView projects={projects} activeProjectId={activeProjectId} dailyGoal={dailyGoal} weekStart={weekStart} mobile={mobile} onStart={startFromToday} onOpenItem={openItemInProject} onReload={reload} refreshOn={[issues, testCases, tmr.st]} />}
-          {view === "today" && <TodayView projects={projects} activeProjectId={activeProjectId} tmr={tmr} taskName={taskName} onStart={startFromToday} onPause={pauseTmr} onResume={resumeTmr} onDone={markDone} onOpenFocus={() => setView("focus")} onFocusMeeting={focusMeetingFromToday} onAddScribble={async (text) => { await db.createNote(activeProjectId, { content: text, category: "scratch" }); await reload(); }} onOpenItem={openItemInProject} onReload={reload} onQuickStart={quickStart} onKeepGoing={keepGoing} onQuickStop={quickStop} onOpenJournal={() => setView("journal")} quoteSource={quoteSource} mobile={mobile} refreshOn={[projects, issues, testCases, queue, notes, meetings, tmr.st, tmr.tId]} />}
+          {view === "week" && <WeekView onOpenMeeting={setOpenMeetingId} projects={projects} activeProjectId={activeProjectId} dailyGoal={dailyGoal} weekStart={weekStart} mobile={mobile} onStart={startFromToday} onOpenItem={openItemInProject} onReload={reload} refreshOn={[issues, testCases, tmr.st]} />}
+          {view === "today" && <TodayView projects={projects} activeProjectId={activeProjectId} tmr={tmr} taskName={taskName} onStart={startFromToday} onPause={pauseTmr} onResume={resumeTmr} onDone={markDone} onOpenFocus={() => setView("focus")} onFocusMeeting={focusMeetingFromToday} onAddScribble={async (text) => { await db.createNote(activeProjectId, { content: text, category: "scratch" }); await reload(); }} onOpenItem={openItemInProject} onReload={reload} onQuickStart={quickStart} onKeepGoing={keepGoing} onQuickStop={quickStop} onOpenJournal={() => setView("journal")} onOpenMeeting={setOpenMeetingId} quoteSource={quoteSource} mobile={mobile} refreshOn={[projects, issues, testCases, queue, notes, meetings, tmr.st, tmr.tId]} />}
           {view === "dashboard" && !isWorkshop && <Dashboard stats={stats} issues={issues} tests={testCases} files={files} fm={fm} onNav={(v, f) => { setView(v); if (f) setFilterFile(f); }} tfm={tfm} tw={tw} focusWork={focusWork} allSessions={allSessions} notes={notes} todaySessions={todaySessions} projectId={activeProjectId} />}
           {view === "dashboard" && isWorkshop && <WorkshopDashboard meetings={meetings} notes={notes} people={people} onNav={setView} />}
           {view === "focus" && (
@@ -481,7 +482,7 @@ export default function App({ session }) {
           {view === "tests" && <TestsView takeOpenId={takeOpenOnMount} tests={ft} files={files} fm={fm} filterFile={filterFile} setFilterFile={setFilterFile} exp={expandedTC} setExp={setExpandedTC} updS={updTS} del={delT} onAdd={() => setModal({ type: "test" })} onEdit={t => setModal({ type: "test", edit: t })} links={links} allIssues={issues} ulnk={ulnk} openLink={id => setLinkModal({ testId: id })} focusOn={focusOn} pomCount={pomCount} fmtDue={fmtDue} notes={notes} onViewNote={setViewingNoteId} queue={queue} addToQ={async (t, id) => { await db.addToQueue(activeProjectId, t, id, queue.length); await reload(); }} />}
           {view === "files" && <FilesView files={files} issues={issues} tests={testCases} del={delF} onAdd={() => setModal({ type: "file" })} onNav={(v, f) => { setView(v); setFilterFile(f); }} />}
           {view === "notes" && <NotesView notes={notes} issues={issues} files={files} testCases={testCases} projectId={activeProjectId} reload={reload} meetingTags={[...new Set(meetings.map(m => m.title))]} usedRepos={[...new Set([...issues, ...testCases].map(x => x.repo_name).filter(Boolean))]} allSessions={allSessions} onStudyStart={startStudy} tmr={tmr} />}
-          {view === "calendar" && <CalendarView meetings={meetings} issues={issues} testCases={testCases} projectId={activeProjectId} reload={reload} onFocusMeeting={mt => setMeetingFocus(mt)} allNotes={notes} />}
+          {view === "calendar" && <CalendarView onOpenMeeting={setOpenMeetingId} meetings={meetings} issues={issues} testCases={testCases} projectId={activeProjectId} reload={reload} onFocusMeeting={mt => setMeetingFocus(mt)} allNotes={notes} />}
           {view === "board" && <BoardView columns={columns} cards={cards} projectId={activeProjectId} reload={reload} issues={issues} files={files} addIssue={addIssue} />}
           {view === "people" && <PeopleView people={people} meetings={meetings} projectId={activeProjectId} reload={reload} />}
           {view === "news" && <NewsView project={activeProject} newsCache={newsCache} projectId={activeProjectId} reload={reload} />}
@@ -575,6 +576,8 @@ export default function App({ session }) {
             </div>
           </div>
         </div>); })()}
+      {openMeetingId && <MeetingPanel key={openMeetingId} meetingId={openMeetingId} projects={projects} mobile={mobile} onClose={() => setOpenMeetingId(null)} onChanged={reload}
+        onFocusMeeting={meetings.some(x => x.id === openMeetingId) ? () => { setMeetingFocus(meetings.find(x => x.id === openMeetingId)); setOpenMeetingId(null); } : null} />}
       {meetingFocus && <MeetingFocusView meeting={meetingFocus} projectId={activeProjectId} onClose={async () => { setMeetingFocus(null); await reload(); }} issues={issues} testCases={testCases} meetings={meetings} allNotes={notes} />}
 
     </div>
@@ -2933,7 +2936,7 @@ function NotesView({ notes, issues, files, testCases, projectId, reload, meeting
 // Calendar View
 // ============================================
 
-function CalendarView({ meetings, issues, testCases, projectId, reload, onFocusMeeting, allNotes }) {
+function CalendarView({ meetings, issues, testCases, projectId, reload, onFocusMeeting, allNotes, onOpenMeeting }) {
   const [month, setMonth] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState(() => { const d = new Date(); d.setHours(0,0,0,0); return d; });
   const [showAdd, setShowAdd] = useState(false);
@@ -3075,7 +3078,7 @@ function CalendarView({ meetings, issues, testCases, projectId, reload, onFocusM
                     <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px 12px 4px" }}>
                       {!isCancelled && <input type="checkbox" checked={mt.attended} onChange={() => toggleAttended(mt)} style={{ cursor: "pointer", flexShrink: 0 }} />}
                       {isCancelled && <span style={{ fontSize: 9, color: "var(--pink)", fontWeight: 500, flexShrink: 0 }}>CANCELLED</span>}
-                      <span style={{ flex: 1, fontSize: 13, fontWeight: 500, textDecoration: (mt.attended || isCancelled) ? "line-through" : "none", color: (mt.attended || isCancelled) ? "var(--muted)" : "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{mt.title}</span>
+                      <span title="Open meeting" onClick={() => onOpenMeeting?.(mt.id)} style={{ cursor: "pointer", flex: 1, fontSize: 13, fontWeight: 500, textDecoration: (mt.attended || isCancelled) ? "line-through" : "none", color: (mt.attended || isCancelled) ? "var(--muted)" : "var(--text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{mt.title}</span>
                       {qs.length > 0 && <span style={{ fontSize: 9, padding: "1px 5px", borderRadius: 3, background: "var(--tint-purple-bg)", color: "var(--purple)", border: "1px solid var(--tint-purple-bd)", flexShrink: 0 }}>{qs.filter(q => q.status === "answered").length}/{qs.length} Q</span>}
                       <span style={{ fontSize: 10, fontFamily: "'SF Mono', monospace", color: "var(--muted)", flexShrink: 0, whiteSpace: "nowrap" }}>{mt.start_time}–{mt.end_time}</span>
                     </div>
@@ -3091,8 +3094,9 @@ function CalendarView({ meetings, issues, testCases, projectId, reload, onFocusM
                     </div>
                     {/* Prep section */}
                     {preppingId === mt.id && !isCancelled && !mt.attended && (() => {
-                      const ti = (issues || []).filter(i => parseMtags(i.meeting_tag).includes(mt.title));
-                      const tt = (testCases || []).filter(t => parseMtags(t.meeting_tag).includes(mt.title));
+                      const inSeries = (x) => mt.series_id ? x.meeting_series_id === mt.series_id : parseMtags(x.meeting_tag).includes(mt.title);
+                      const ti = (issues || []).filter(inSeries);
+                      const tt = (testCases || []).filter(inSeries);
                       const lastAtt = meetings.filter(m => m.title === mt.title && m.attended && m.meeting_date < mt.meeting_date).sort((a, b) => b.meeting_date.localeCompare(a.meeting_date))[0];
                       const since = lastAtt ? new Date(lastAtt.meeting_date + "T23:59:59") : new Date(0);
                       const done = ti.filter(i => isTaskDone(i.status) && i.resolved_at && new Date(i.resolved_at) > since);

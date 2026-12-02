@@ -486,3 +486,23 @@ describe('news', () => {
     expect((await call('get_news_topics', { project: proj })).data.projects[0].saved_articles).toBe(0)
   })
 })
+
+describe('meeting series', () => {
+  beforeEach(allowWrites)
+  const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
+  it('groups occurrences, links action items, shows earlier notes, and renames the whole series', async () => {
+    const a = await call('add_meeting', { title: 'TA sync', date: day(-7), start: '15:00', end: '15:30', notes: 'Rubric: 3 levels' })
+    const b = await call('add_meeting', { title: 'TA sync', date: day(0), start: '15:00', end: '15:30' })
+    const item = await call('add_task', { title: 'Enter M3 grades', meeting_id: b.data.meeting_id })
+    expect(item.summary).toMatch(/action item of "TA sync"/)
+    const m = await call('get_meeting', { meeting_id: b.data.meeting_id })
+    expect(m.data.action_items.map(i => i.title)).toContain('Enter M3 grades')
+    expect(m.data.earlier[0]).toMatchObject({ meeting_id: a.data.meeting_id, notes: 'Rubric: 3 levels' })
+    const r = await call('update_meeting', { meeting_id: b.data.meeting_id, title: 'TA weekly' })
+    expect(r.summary).toMatch(/Renamed "TA sync" to "TA weekly" \(2 meetings/)
+    expect((await call('get_meeting', { meeting_id: a.data.meeting_id })).data.title).toBe('TA weekly')
+    expect((await call('get_meeting', { meeting_id: a.data.meeting_id })).data.action_items.map(i => i.title)).toContain('Enter M3 grades')
+    await call('undo', { undo_id: r.data.undo_id })
+    expect((await call('get_meeting', { meeting_id: a.data.meeting_id })).data.title).toBe('TA sync')
+  })
+})
