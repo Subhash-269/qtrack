@@ -168,7 +168,7 @@ export async function updateIssue(id, updates) {
   if (updates.type !== undefined) fields.type = updates.type;
   if (updates.priority !== undefined) fields.priority = updates.priority;
   if (updates.description !== undefined) fields.description = updates.description;
-  if (updates.file_id !== undefined) fields.file_id = updates.file_id;
+  if (updates.file_id !== undefined) fields.file_id = updates.file_id || null; // "" (no file) isn't a valid id
   if (updates.estimated_pomodoros !== undefined) fields.estimated_pomodoros = updates.estimated_pomodoros;
   if (updates.due_date !== undefined) fields.due_date = updates.due_date || null;
   if (updates.planned_for !== undefined) fields.planned_for = updates.planned_for || null;
@@ -243,7 +243,7 @@ export async function updateTestCase(id, updates) {
   if (updates.title !== undefined) fields.title = updates.title;
   if (updates.precondition !== undefined) fields.precondition = updates.precondition;
   if (updates.steps !== undefined) fields.steps = updates.steps;
-  if (updates.file_id !== undefined) fields.file_id = updates.file_id;
+  if (updates.file_id !== undefined) fields.file_id = updates.file_id || null; // "" (no file) isn't a valid id
   if (updates.estimated_pomodoros !== undefined) fields.estimated_pomodoros = updates.estimated_pomodoros;
   if (updates.due_date !== undefined) fields.due_date = updates.due_date || null;
   if (updates.planned_for !== undefined) fields.planned_for = updates.planned_for || null;
@@ -1045,4 +1045,12 @@ export async function setUpNextOrder(rows, queue) {
   await Promise.all(rows.map((r, i) => qid[r.id]
     ? supabase.from('task_queue').update({ position: i }).eq('id', qid[r.id])
     : supabase.from('task_queue').insert({ user_id, project_id: r.project_id, item_type: r.kind, item_id: r.id, position: i })))
+}
+
+// Open tasks in every project (Today lists the ones it isn't already showing)
+export async function getOpenTasks() {
+  const user_id = await uid()
+  const { data, error } = await supabase.from('issues').select('id, title, project_id, status, type, priority, due_date, planned_for').eq('user_id', user_id).limit(1000)
+  if (error) throw error
+  return (data || []).filter(t => !isTaskDone(t.status)).map(t => ({ ...t, kind: 'issue' }))
 }

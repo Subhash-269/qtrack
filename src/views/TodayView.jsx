@@ -46,7 +46,12 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
   const [quickAdd, setQuickAdd] = useState(false);
   const [quickText, setQuickText] = useState("");
 
-  const load = () => db.getTodayAcrossProjects().then(d => { setData(d); setErr(null); }).catch(e => { console.error("Today:", e); setErr(e.message || "Couldn't load today"); });
+  const [openTasks, setOpenTasks] = useState([]); // every open task, for "not planned for today"
+  const [showOthers, setShowOthers] = useState(false);
+  const load = () => {
+    db.getTodayAcrossProjects().then(d => { setData(d); setErr(null); }).catch(e => { console.error("Today:", e); setErr(e.message || "Couldn't load today"); });
+    db.getOpenTasks().then(setOpenTasks).catch(() => setOpenTasks([]));
+  };
   // Refetch when the active project's data reloads or the timer changes task/state
   useEffect(() => { load(); }, refreshOn); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -92,7 +97,7 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
     };
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
   };
-  const lists = { queue: upNext.slice(0, 8), due: dueToday.slice(0, 8), earlier: earlier.slice(0, 8) };
+  const lists = { queue: upNext.slice(0, 8), due: dueToday.slice(0, 8), earlier: earlier.slice(0, 8), others: openTasks };
   const refDate = (it) => (it.due_date && it.due_date < data.today ? it.due_date : it.planned_for || it.due_date);
   const fromText = (d) => { const n = daysBetween(d, data.today); if (n === 1) return "from yesterday"; const dt = new Date(d + "T00:00:00"); return n < 7 ? `from ${dt.toLocaleDateString("en-US", { weekday: "short" })}` : `from ${dt.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`; };
   const quickTarget = lists.queue[0] || lists.due[0] || lists.earlier[0] || null;
@@ -104,6 +109,13 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
     return i >= 0 && n ? () => setOpen({ list: open.list, item: n }) : null;
   };
   const changed = () => { load(); onReload?.(); };
+  // ○ at the start of a row: mark done (tasks) or passing (test cases), with Undo
+  const markDone = async (it) => {
+    const prev = it.status, status = it.kind === "test" ? "pass" : "done";
+    try { await (it.kind === "test" ? db.updateTestStatus(it.id, status) : db.updateIssueStatus(it.id, status)); finished(it, status, prev); }
+    catch (e) { alert("Couldn't mark it done: " + (e.message || e)); }
+  };
+  const doneBox = (it) => <button aria-label={`Mark "${it.title}" done`} title="Mark done" onClick={() => markDone(it)} style={{ width: 16, height: 16, borderRadius: "50%", border: "1.5px solid var(--dim)", background: "transparent", cursor: "pointer", flexShrink: 0, padding: 0 }} />;
   // Quick add: a task in the active project, planned for today
   const addQuick = async () => {
     const t = quickText.trim(); setQuickText(""); setQuickAdd(false);
@@ -204,7 +216,7 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
           <div style={{ ...label, alignItems: "center" }}><span style={{ color: "var(--amber)" }}>From earlier · {earlier.length}</span>
             <button onClick={() => setReplanning(earlier)} style={{ ...btn(false), padding: "3px 10px", fontSize: 11.5, textTransform: "none", letterSpacing: 0 }}>Replan</button></div>
           {lists.earlier.map(it => (<div key={it.kind + it.id} style={rowStyle("earlier", it)}>
-            <button title="Start focus" onClick={() => onStart(it.kind, it)} style={iconBtn}>▶</button>
+            {doneBox(it)}<button title="Start focus" onClick={() => onStart(it.kind, it)} style={iconBtn}>▶</button>
             <span title="Show details" onClick={() => openItem("earlier", it)} style={titleBtn("earlier", it)}>{it.title}</span>
             {proj(it.project_id)}
             <span style={{ fontSize: 10, color: "var(--amber)", whiteSpace: "nowrap" }}>{fromText(refDate(it))}</span>
@@ -226,7 +238,7 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
               const dragging = dragKey === keyOf(item);
               return (<div key={item.kind + item.id} data-upnext={keyOf(item)} style={{ ...rowStyle("queue", item), opacity: dragging ? 0.55 : 1 }}>
                 <span aria-label="Drag to reorder" title="Drag to reorder" onPointerDown={e => startDrag(e, keyOf(item))} style={{ cursor: "grab", touchAction: "none", color: "var(--muted)", fontSize: 13, padding: "0 2px", userSelect: "none", lineHeight: 1 }}>⋮⋮</span>
-                <button title="Start focus" onClick={() => onStart(item.kind, item)} style={{ ...iconBtn, color: isNow ? "var(--red)" : "var(--sub)" }}>{isNow ? "●" : "▶"}</button>
+                {doneBox(item)}<button title="Start focus" onClick={() => onStart(item.kind, item)} style={{ ...iconBtn, color: isNow ? "var(--red)" : "var(--sub)" }}>{isNow ? "●" : "▶"}</button>
                 <span title="Show details" onClick={() => openItem("queue", item)} style={titleBtn("queue", item)}>{item.title}</span>
                 {proj(item.project_id)}
                 <Chip c={kindOf(item)}>{kindOf(item).label}</Chip>
@@ -241,7 +253,7 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
             lists.due.map(it => {
               const over = daysBetween(it.due_date, data.today);
               return (<div key={it.kind + it.id} style={rowStyle("due", it)}>
-                <button title="Start focus" onClick={() => onStart(it.kind, it)} style={iconBtn}>▶</button>
+                {doneBox(it)}<button title="Start focus" onClick={() => onStart(it.kind, it)} style={iconBtn}>▶</button>
                 <span title="Show details" onClick={() => openItem("due", it)} style={titleBtn("due", it)}>{it.title}</span>
                 {proj(it.project_id)}
                 {over > 0 ? <Chip c={{ bg: "var(--tint-amber-bg)", text: "var(--amber)", border: "var(--tint-amber-bd)" }}>{over}d over</Chip> : <span style={{ fontSize: 10, color: "var(--sub)" }}>today</span>}
@@ -273,6 +285,30 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
           </div>))}
         </div>
       </div>
+
+      {/* Open tasks Today isn't showing: no date, due later, not planned */}
+      {(() => {
+        const shown = new Set([...upNextBase, ...(data?.due || []), ...earlier].map(keyOf));
+        const live = new Set(projects.filter(p => !p.archived_at).map(p => p.id));
+        const others = openTasks.filter(t => !shown.has(keyOf(t)) && live.has(t.project_id) && !(t.planned_for && data && t.planned_for <= data.today));
+        if (!data || others.length === 0) return null;
+        return (
+          <div style={{ ...card, padding: "8px 14px" }}>
+            <button onClick={() => setShowOthers(v => !v)} aria-expanded={showOthers} style={{ background: "none", border: "none", padding: "2px 0", cursor: "pointer", color: "var(--sub)", fontSize: 12, fontFamily: "inherit", width: "100%", textAlign: "left" }}>
+              {showOthers ? "▾" : "▸"} {others.length} open task{others.length === 1 ? "" : "s"} not planned for today
+            </button>
+            {showOthers && others.slice(0, 30).map(t => (
+              <div key={t.id} style={row}>
+                {doneBox(t)}
+                <span title="Show details" onClick={() => openItem("others", t)} style={{ ...title, cursor: "pointer" }}>{t.title}</span>
+                {proj(t.project_id)}
+                {t.due_date && <span style={{ fontSize: 10, color: "var(--muted)", whiteSpace: "nowrap" }}>due {new Date(t.due_date + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>}
+                <button onClick={async () => { try { await db.setPlannedFor("issue", t.id, data.today); changed(); } catch (e) { alert("Couldn't plan it: " + (e.message || e)); } }} style={{ ...btn(false), padding: "2px 8px", fontSize: 11 }}>Plan for today</button>
+              </div>
+            ))}
+          </div>
+        );
+      })()}
 
       {open && <TaskDetailsPanel key={open.item.kind + open.item.id} item={open.item} projects={projects} mobile={mobile}
         inQueue={!!data?.queue.some(q => q.item?.id === open.item.id)} focusing={running && tmr.tId === open.item.id}
