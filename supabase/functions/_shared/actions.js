@@ -354,22 +354,30 @@ export async function deleteTask(client, userId, { task_id }, now = Date.now()) 
 
 // Log focus time after the fact (the user worked without the timer). Each pomodoro is its own
 // 25-min work session, back to back, ending at ended_at (default now), the way the timer logs them.
-export async function logFocus(client, userId, { task_id, pomodoros = 1, ended_at }, now = Date.now()) {
+export async function logFocus(client, userId, { task_id, pomodoros = 1, minutes, ended_at }, now = Date.now()) {
   const item = await findItem(client, userId, task_id)
   if (item.kind !== 'issue' && item.kind !== 'test') throw new UserError('Pomodoros can only be logged on a task or test case.')
   const end = ended_at ? new Date(ended_at).getTime() : now
   if (Number.isNaN(end)) throw new UserError(`"${ended_at}" isn't a date and time.`)
   if (end > now + 60000) throw new UserError("Can't log focus time in the future.")
-  const rows = Array.from({ length: pomodoros }, (_, i) => ({
+  // Exact minutes: split into 25-minute pomodoros plus the remainder, back to back
+  if (minutes != null && (!Number.isInteger(minutes) || minutes < 1 || minutes > 480)) throw new UserError('minutes must be a whole number from 1 to 480.')
+  const lengths = minutes != null
+    ? [...Array(Math.floor(minutes / 25)).fill(POMODORO), ...(minutes % 25 ? [(minutes % 25) * 60] : [])]
+    : Array(pomodoros).fill(POMODORO)
+  let t = end
+  const rows = lengths.slice().reverse().map(secs => { const r = { completed_at: iso(t), duration_seconds: secs }; t -= secs * 1000; return r }).reverse().map(r => ({
     user_id: userId, project_id: item.project_id,
     issue_id: item.kind === 'issue' ? item.id : null, test_case_id: item.kind === 'test' ? item.id : null,
-    session_type: 'work', duration_seconds: POMODORO, subtype: 'focus', study_topic: '', source: 'assistant',
-    completed_at: iso(end - (pomodoros - 1 - i) * POMODORO * 1000),
+    session_type: 'work', subtype: 'focus', study_topic: '', source: 'assistant', ...r,
   }))
   const saved = many(await client.from('focus_sessions').insert(rows).select())
+  const total = Math.round(lengths.reduce((a, s) => a + s, 0) / 60), full = lengths.filter(s => s === POMODORO).length
   return {
-    summary: `Logged ${pomodoros} pomodoro${pomodoros === 1 ? '' : 's'} (${pomodoros * 25} min) on "${item.title}".`,
-    data: { task_id: item.id, title: item.title, kind: kindName(item.kind), pomodoros, minutes: pomodoros * 25, ended_at: iso(end) },
+    summary: minutes == null
+      ? `Logged ${full} pomodoro${full === 1 ? '' : 's'} (${total} min) on "${item.title}".`
+      : `Logged ${total} min${full ? ` (${full} pomodoro${full === 1 ? '' : 's'}${total > full * 25 ? ` + ${total - full * 25} min` : ''})` : ''} on "${item.title}".`,
+    data: { task_id: item.id, title: item.title, kind: kindName(item.kind), pomodoros: full, minutes: total, ended_at: iso(end) },
     undo: saved.map(s => ({ op: 'delete', table: 'focus_sessions', id: s.id })),
   }
 }

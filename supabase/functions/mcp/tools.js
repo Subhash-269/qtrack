@@ -255,10 +255,11 @@ export const TOOLS = {
   log_focus: {
     scope: 'write',
     title: 'Log pomodoros',
-    description: 'Record focus time the user did without the timer: a number of 25-min pomodoros on a task or test case, back to back, ending at ended_at (default now). Use start_focus instead for work that is about to start. Undo removes them.',
+    description: 'Record focus time the user did without the timer, on a task or test case, ending at ended_at (default now): either a number of 25-min pomodoros, or exact minutes (split into pomodoros plus the rest). Use start_focus instead for work that is about to start. Undo removes them.',
     input: (z) => ({
       task_id: z.string().describe('Id of the task or test case'),
       pomodoros: z.number().int().min(1).max(8).optional().describe('How many, default 1'),
+      minutes: z.number().int().min(1).max(480).optional().describe('Exact minutes instead of pomodoros, e.g. 40'),
       ended_at: z.string().optional().describe('When the last one ended, ISO 8601 with timezone. Default now'),
     }),
     run: ({ client, userId }, args) => logFocus(client, userId, args),
