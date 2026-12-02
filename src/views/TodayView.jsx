@@ -90,8 +90,9 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
     const up = async () => {
       window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
       const d = dragRef.current; dragRef.current = null; setDragKey(null);
-      const rows = d.keys.map(k => upNextBase.find(r => keyOf(r) === k)).filter(Boolean);
-      if (rows.map(keyOf).join() === upNextBase.slice(0, 8).map(keyOf).join()) { setDragOrder(null); return; }
+      const top = d.keys.map(k => upNextBase.find(r => keyOf(r) === k)).filter(Boolean);
+      if (top.map(keyOf).join() === upNextBase.slice(0, 8).map(keyOf).join()) { setDragOrder(null); return; }
+      const rows = [...top, ...upNextBase.slice(8)]; // the whole list, so nothing keeps an old position
       try { await db.setUpNextOrder(rows, data?.queue); await load(); } catch (err) { alert("Couldn't save the order: " + (err.message || err)); }
       setDragOrder(null);
     };

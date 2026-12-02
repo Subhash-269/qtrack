@@ -45,7 +45,7 @@ export async function getToday(client, userId, { date, startOfDayISO }) {
     q('issues').lte('due_date', date).order('due_date', { ascending: true }),
     q('test_cases').lte('due_date', date).order('due_date', { ascending: true }),
     q('meetings').eq('meeting_date', date).order('start_time', { ascending: true }),
-    q('task_queue').order('position', { ascending: true }),
+    q('task_queue').order('position', { ascending: true }).order('created_at', { ascending: true }),
     q('notes').eq('category', 'scratch').gte('created_at', startOfDayISO).order('created_at', { ascending: false }),
     q('issues').lte('planned_for', date),
     q('test_cases').lte('planned_for', date),
