@@ -1,4 +1,5 @@
 import { THEMES, swatch } from "../theme";
+import NavIcon from "./NavIcon";
 import { QUOTE_SOURCES } from "../quotes";
 import { useState, useEffect, useRef } from "react";
 import * as db from "../storage";
@@ -228,7 +229,7 @@ export default function Sidebar(props) {
     return (
       <button key={n.id} onClick={() => onNav(n.id)} title={sb ? (n.id === "focus" && taskName ? `Focus: ${taskName}` : undefined) : n.l}
         style={{ ...rowBase, position: "relative", padding: sb ? "7px 10px" : "8px 0", justifyContent: sb ? "flex-start" : "center", background: on ? C.line : "transparent", color: on ? C.text : C.sub, marginBottom: 1 }}>
-        <span style={{ fontSize: 13, width: 18, textAlign: "center", opacity: 0.75 }}>{n.ic}</span>
+        <span style={{ width: 18, display: "grid", placeItems: "center", opacity: 0.8 }}><NavIcon id={n.id} fallback={n.ic} /></span>
         {sb && <span style={{ flex: 1 }}>{n.l}</span>}
         {sb && (timer || (n.cnt && n.id !== "focus" ? <span style={{ fontSize: 10, background: on ? C.dim : C.line, color: on ? C.soft : C.sub, padding: "1px 6px", borderRadius: 4 }}>{n.cnt}</span> : null))}
         {!sb && n.id === "focus" && tmr.st !== "idle" && <span style={{ position: "absolute", top: 4, right: 10, width: 6, height: 6, borderRadius: "50%", background: tmr.st === "paused" ? C.amber : C.red }} />}
@@ -305,7 +306,7 @@ export default function Sidebar(props) {
             {hideableNav.map(n => (
               <label key={n.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "3px 0", fontSize: 12, color: hiddenTabs.includes(n.id) ? C.dim : C.soft, cursor: "pointer" }}>
                 <input type="checkbox" checked={!hiddenTabs.includes(n.id)} onChange={() => onToggleTab(n.id)} style={{ cursor: "pointer" }} />
-                <span style={{ opacity: 0.7, width: 14 }}>{n.ic}</span>{n.l}
+                <span style={{ opacity: 0.75, width: 16, display: "inline-grid", placeItems: "center" }}><NavIcon id={n.id} size={14} fallback={n.ic} /></span>{n.l}
               </label>
             ))}
           </div>}
