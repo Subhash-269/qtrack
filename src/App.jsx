@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, Fragment } from "react";
+import { farFutureNote } from "./dueCheck";
 import NavIcon from "./components/NavIcon";
 import { supabase, isDemo } from "./supabaseClient";
 import * as db from "./storage";
@@ -241,11 +242,15 @@ export default function App({ session }) {
   const startTmr = (tt, ti) => { if (Notification.permission === "default") Notification.requestPermission(); setTmr(p => ({ ...p, st: "running", tType: tt || p.tType, tId: ti || p.tId, startedAt: new Date().toISOString(), pauseReason: null, pausedAt: null })); };
   const pauseWithReason = (reason) => setTmr(p => ({ ...p, st: "paused", startedAt: null, pauseReason: reason || null, pausedAt: new Date().toISOString() }));
   const pauseTmr = () => pauseWithReason(null);
+  const resumingRef = useRef(false);
   const resumeTmr = async () => {
-    // Log the pause duration if there was a reason
+    // A double click used to save the same pause twice: resume once, then log
+    if (resumingRef.current || tmr.st !== "paused") return;
+    resumingRef.current = true; setTimeout(() => { resumingRef.current = false; }, 1500);
+    // Log the pause duration if there was a reason. Over 2 hours you were away, not waiting: don't count it.
     if (tmr.pauseReason && tmr.pausedAt) {
       const pauseDur = Math.round((Date.now() - new Date(tmr.pausedAt).getTime()) / 1000);
-      if (pauseDur >= 10) {
+      if (pauseDur >= 10 && pauseDur <= 2 * 3600) {
         try { await db.saveFocusSession(tmr.pid || activeProjectId, tmr.tType === "issue" ? tmr.tId : null, tmr.tType === "test" ? tmr.tId : null, "work", pauseDur, tmr.pauseReason); loadToday(); } catch (e) { console.error(e); }
       }
     }
@@ -485,7 +490,7 @@ export default function App({ session }) {
           {view === "issues" && <IssuesView takeOpenId={takeOpenOnMount} issues={fi} files={files} fm={fm} filterType={filterType} setFilterType={setFilterType} filterFile={filterFile} setFilterFile={setFilterFile} filterPriority={filterPriority} setFilterPriority={setFilterPriority} updS={updIS} del={delI} onAdd={() => setModal({ type: "issue" })} onEdit={i => setModal({ type: "issue", edit: i })} links={links} tests={testCases} ulnk={ulnk} openLink={id => setLinkModal({ issueId: id })} focusOn={focusOn} pomCount={pomCount} fmtDue={fmtDue} notes={notes} onViewNote={setViewingNoteId} queue={queue} addToQ={async (t, id) => { await db.addToQueue(activeProjectId, t, id, queue.length); await reload(); }} />}
           {view === "tests" && <TestsView takeOpenId={takeOpenOnMount} tests={ft} files={files} fm={fm} filterFile={filterFile} setFilterFile={setFilterFile} exp={expandedTC} setExp={setExpandedTC} updS={updTS} del={delT} onAdd={() => setModal({ type: "test" })} onEdit={t => setModal({ type: "test", edit: t })} links={links} allIssues={issues} ulnk={ulnk} openLink={id => setLinkModal({ testId: id })} focusOn={focusOn} pomCount={pomCount} fmtDue={fmtDue} notes={notes} onViewNote={setViewingNoteId} queue={queue} addToQ={async (t, id) => { await db.addToQueue(activeProjectId, t, id, queue.length); await reload(); }} />}
           {view === "files" && <FilesView files={files} issues={issues} tests={testCases} del={delF} onAdd={() => setModal({ type: "file" })} onNav={(v, f) => { setView(v); setFilterFile(f); }} />}
-          {view === "notes" && <NotesView notes={notes} issues={issues} files={files} testCases={testCases} projectId={activeProjectId} reload={reload} meetingTags={[...new Set(meetings.map(m => m.title))]} usedRepos={[...new Set([...issues, ...testCases].map(x => x.repo_name).filter(Boolean))]} allSessions={allSessions} onStudyStart={startStudy} tmr={tmr} />}
+          {view === "notes" && <NotesView notes={notes} issues={issues} files={files} testCases={testCases} projectId={activeProjectId} reload={reload} meetingTags={[...new Set(meetings.map(m => m.title))]} usedRepos={[...new Set([...issues, ...testCases].map(x => x.repo_name).filter(Boolean))]} allSessions={allSessions} onStudyStart={startStudy} tmr={tmr}  meetings={meetings} onOpenMeeting={setOpenMeetingId} />}
           {view === "calendar" && <CalendarView onOpenMeeting={setOpenMeetingId} meetings={meetings} issues={issues} testCases={testCases} projectId={activeProjectId} reload={reload} onFocusMeeting={mt => setMeetingFocus(mt)} allNotes={notes} />}
           {view === "board" && <BoardView columns={columns} cards={cards} projectId={activeProjectId} reload={reload} issues={issues} files={files} addIssue={addIssue} />}
           {view === "people" && <PeopleView people={people} meetings={meetings} projectId={activeProjectId} reload={reload} />}
@@ -2663,7 +2668,7 @@ function TopicStudyView({ topic, projectId, notes, onClose, onStudyStart, reload
   );
 }
 
-function NotesView({ notes, issues, files, testCases, projectId, reload, meetingTags, usedRepos, allSessions, onStudyStart, tmr }) {
+function NotesView({ notes, issues, files, testCases, projectId, reload, meetingTags, usedRepos, allSessions, onStudyStart, tmr, meetings = [], onOpenMeeting }) {
   const [openTopic, setOpenTopic] = useState(null);
   const [editing, setEditing] = useState(null);
   const [viewing, setViewing] = useState(null);
@@ -2840,6 +2845,7 @@ function NotesView({ notes, issues, files, testCases, projectId, reload, meeting
       <Pill active={filterMode === "all"} onClick={() => setFilterMode("all")}>All</Pill>
       <Pill active={filterMode === "regular"} onClick={() => setFilterMode("regular")}>☰ Regular</Pill>
       <Pill active={filterMode === "study"} onClick={() => setFilterMode("study")}>★ Study</Pill>
+      <Pill active={filterMode === "meetings"} onClick={() => setFilterMode("meetings")}>Meetings</Pill>
       <span style={{ width: 1, height: 16, background: "var(--line)", margin: "0 4px" }} />
       <Pill active={filterCat === "all"} onClick={() => setFilterCat("all")}>All cats</Pill>
       {NOTE_CATS.map(c => <Pill key={c} active={filterCat === c} onClick={() => setFilterCat(c)}>{c}</Pill>)}
@@ -2890,8 +2896,19 @@ function NotesView({ notes, issues, files, testCases, projectId, reload, meeting
         </div>
       </div>
     )}
-    {filtered.length === 0 && <EmptyState icon="☰" title="No notes yet" sub="Capture decisions, investigations, and scratch thoughts" action="New note" onAction={() => startNew()} />}
-    {filtered.map(n => {
+    {/* Meeting notes live on each meeting; this lists them, newest first, and opens the meeting page */}
+    {filterMode === "meetings" && (() => {
+      const withNotes = meetings.filter(m => (m.meeting_notes || "").trim()).sort((a, b) => (b.meeting_date + b.start_time).localeCompare(a.meeting_date + a.start_time));
+      if (!withNotes.length) return <EmptyState icon="▦" title="No meeting notes yet" sub="Open a meeting from Today or Calendar and write notes there. They show up here." />;
+      return withNotes.map(m => (
+        <div key={m.id} role="button" tabIndex={0} onClick={() => onOpenMeeting?.(m.id)} onKeyDown={e => { if (e.key === "Enter") onOpenMeeting?.(m.id); }} style={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 8, padding: "10px 14px", marginBottom: 8, cursor: "pointer" }}>
+          <div style={{ display: "flex", gap: 8, alignItems: "baseline" }}><b style={{ fontSize: 13, fontWeight: 600, color: "var(--title)" }}>{m.title}</b><span style={{ fontSize: 11, color: "var(--muted)" }}>{new Date(m.meeting_date + "T00:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span></div>
+          <div style={{ fontSize: 12.5, color: "var(--sub)", whiteSpace: "pre-wrap", marginTop: 4, maxHeight: 60, overflow: "hidden" }}>{m.meeting_notes}</div>
+        </div>
+      ));
+    })()}
+    {filterMode !== "meetings" && filtered.length === 0 && <EmptyState icon="☰" title="No notes yet" sub="Capture decisions, investigations, and scratch thoughts" action="New note" onAction={() => startNew()} />}
+    {filterMode !== "meetings" && filtered.map(n => {
       const cc = NOTE_CAT_COLORS[n.category] || NOTE_CAT_COLORS.scratch;
       const blocks = parseBlocks(n.content);
       const hasCode = blocks.some(b => b.type === "code");
@@ -3871,6 +3888,7 @@ function Modal({ modal, files, onClose, addProject, addFile, addIssue, addTest, 
       <div style={{ flex: 1 }}>
         <div style={{ fontSize: 11, color: "var(--muted)", marginBottom: 4 }}>Due date</div>
         <input type="date" value={dd} onChange={e => setDd(e.target.value)} style={{ padding: "6px 10px", borderRadius: 6, fontSize: 12, background: "var(--surface)", color: "var(--text)", border: "1px solid var(--line)", outline: "none", width: "100%", boxSizing: "border-box" }} />
+        {farFutureNote(dd) && <div role="status" style={{ fontSize: 11, color: "var(--amber)", marginTop: 4 }}>{farFutureNote(dd)}</div>}
       </div>
     </div>
     <div>

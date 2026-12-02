@@ -24,7 +24,7 @@ export function Quote({ date, source, when, size = 16 }) {
   );
 }
 
-export function MorningFields({ entry, update, onAddTask, compact }) {
+export function MorningFields({ entry, update, onAddTask, compact, existing }) {
   const lines = [...(entry.in_control || [])];
   while (lines.length < 2) lines.push("");
   const [added, setAdded] = useState({});
@@ -36,7 +36,7 @@ export function MorningFields({ entry, update, onAddTask, compact }) {
         {lines.slice(0, 2).map((v, i) => (
           <div key={i} style={{ display: "flex", gap: 6, alignItems: "center" }}>
             <input id={`j-ctrl-${i}`} value={v} onChange={e => setLine(i, e.target.value)} maxLength={200} placeholder={i === 0 ? "e.g. Write two pages of chapter 4" : ""} style={{ ...field, flex: 1, minWidth: 0 }} />
-            {onAddTask && v.trim() && (added[i] === v
+            {onAddTask && v.trim() && (added[i] === v || existing?.has(v.trim().toLowerCase())
               ? <span style={{ fontSize: 11.5, color: "var(--green)", whiteSpace: "nowrap" }}>✓ In today</span>
               : <button onClick={async () => { if (await onAddTask(v.trim())) setAdded(a => ({ ...a, [i]: v })); }} style={small}>+ Add to today</button>)}
           </div>

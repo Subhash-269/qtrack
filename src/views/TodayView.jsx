@@ -218,7 +218,7 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
     ...earlier.map(it => ({ ...it, reason: "from earlier" })),
     ...openTasks.filter(t => !new Set([...upNextBase, ...earlier].map(keyOf)).has(keyOf(t)) && projects.some(p => p.id === t.project_id && !p.archived_at)).map(t => ({ ...t, reason: t.due_date ? `due ${new Date(t.due_date + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "not planned" })),
   ]) : [];
-  const planDay = showJournal && data ? <PlanDay date={ymdLocal()} source={quoteSource} mobile={mobile} candidates={planCandidates} plannedCount={upNextBase.length} pname={pname}
+  const planDay = showJournal && data ? <PlanDay date={ymdLocal()} source={quoteSource} mobile={mobile} candidates={planCandidates} plannedCount={upNextBase.length} pname={pname} existingTitles={new Set(upNextBase.map(r => r.title.trim().toLowerCase()))}
     onAddTask={async (t) => { try { const inbox = await db.ensureInbox(); if (!projects.some(p => p.id === inbox.id)) onProjectAdded?.(inbox); await db.createQuickTask(inbox.id, t, data?.today || ymdLocal()); changed(); return true; } catch (e) { alert("Couldn't add the task: " + (e.message || e)); return false; } }}
     onPlan={async (items) => { try { await Promise.all(items.map(it => db.setPlannedFor(it.kind, it.id, data.today))); changed(); } catch (e) { alert("Couldn't plan them: " + (e.message || e)); } }} /> : null;
   const focusBar = focusToday ? (

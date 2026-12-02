@@ -55,3 +55,13 @@ describe("what's new", () => {
   })
   it('shows only the newest on a first visit', () => { expect(unseenNews(null, list)).toEqual(['c', 'd']) })
 })
+
+import { farFutureNote } from '../src/dueCheck.js'
+describe('due date check', () => {
+  const today = new Date(2026, 11, 2)
+  it('flags dates more than a year away', () => {
+    expect(farFutureNote('2027-07-30', today)).toBeNull()
+    expect(farFutureNote('2028-01-05', today)).toMatch(/2028, over a year away/)
+    expect(farFutureNote('', today)).toBeNull()
+  })
+})
