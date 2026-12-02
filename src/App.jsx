@@ -3,6 +3,7 @@ import NavIcon from "./components/NavIcon";
 import { supabase, isDemo } from "./supabaseClient";
 import * as db from "./storage";
 import TodayView from "./views/TodayView";
+import FocusChart from "./components/FocusChart";
 import AssistantView from "./views/AssistantView";
 import WeekView from "./views/WeekView";
 import MeetingPanel from "./components/MeetingPanel";
@@ -463,7 +464,9 @@ export default function App({ session }) {
             </div>
           )}
           {view === "week" && <WeekView onOpenMeeting={setOpenMeetingId} projects={projects} activeProjectId={activeProjectId} dailyGoal={dailyGoal} weekStart={weekStart} mobile={mobile} onStart={startFromToday} onOpenItem={openItemInProject} onReload={reload} refreshOn={[issues, testCases, tmr.st]} />}
-          {view === "today" && <TodayView projects={projects} activeProjectId={activeProjectId} tmr={tmr} taskName={taskName} onStart={startFromToday} onPause={pauseTmr} onResume={resumeTmr} onDone={markDone} onOpenFocus={() => setView("focus")} onFocusMeeting={focusMeetingFromToday} onAddScribble={async (text) => { await db.createNote(activeProjectId, { content: text, category: "scratch" }); await reload(); }} onOpenItem={openItemInProject} onReload={reload} onQuickStart={quickStart} onKeepGoing={keepGoing} onQuickStop={quickStop} onProjectAdded={(p) => setProjects(ps => [...ps, p])} onOpenJournal={() => setView("journal")} onOpenMeeting={setOpenMeetingId} quoteSource={quoteSource} showJournal={shown("journal")} mobile={mobile} refreshOn={[projects, issues, testCases, queue, notes, meetings, tmr.st, tmr.tId]} />}
+          {view === "today" && <TodayView projects={projects} activeProjectId={activeProjectId} tmr={tmr} taskName={taskName} onStart={startFromToday} onPause={pauseTmr} onResume={resumeTmr} onDone={markDone} onOpenFocus={() => setView("focus")} onFocusMeeting={focusMeetingFromToday} onAddScribble={async (text) => { await db.createNote(activeProjectId, { content: text, category: "scratch" }); await reload(); }} onOpenItem={openItemInProject} onReload={reload} onQuickStart={quickStart} onKeepGoing={keepGoing} onQuickStop={quickStop} onProjectAdded={(p) => setProjects(ps => [...ps, p])} onOpenJournal={() => setView("journal")} onOpenMeeting={setOpenMeetingId} quoteSource={quoteSource} showJournal={shown("journal")} dailyGoal={dailyGoal}
+            focusToday={(() => { const f = daySessions.filter(x => x.session_type === "work" && !["waiting", "interrupted", "meeting"].includes(x.subtype)); return { seconds: f.reduce((a, x) => a + (x.duration_seconds || 0), 0) + liveElapsed, pomodoros: f.filter(x => x.duration_seconds >= 20 * 60).length }; })()}
+            roomNow={fr.room ? { name: fr.room.name, left: fr.clock.left, total: fr.clock.total, phase: fr.room.phase, running: fr.clock.running, task: fr.me.task?.title } : null} onOpenRoom={() => setView("room")} mobile={mobile} refreshOn={[projects, issues, testCases, queue, notes, meetings, tmr.st, tmr.tId]} />}
           {view === "dashboard" && !isWorkshop && <Dashboard stats={stats} issues={issues} tests={testCases} files={files} fm={fm} onNav={(v, f) => { setView(v); if (f) setFilterFile(f); }} tfm={tfm} tw={tw} focusWork={focusWork} allSessions={allSessions} notes={notes} todaySessions={todaySessions} projectId={activeProjectId} />}
           {view === "dashboard" && isWorkshop && <WorkshopDashboard meetings={meetings} notes={notes} people={people} onNav={setView} />}
           {view === "focus" && shown("rooms") && (
@@ -477,6 +480,7 @@ export default function App({ session }) {
             navPrefs={navPrefs} onNavPrefs={changeNavPrefs} projects={projects} onAssistant={() => setView("assistant")} onTutorial={() => setShowTutorial(true)} onSignOut={() => supabase.auth.signOut()} email={session.user.email} isDemo={isDemo} />}
           {view === "journal" && <JournalView mobile={mobile} quoteSource={quoteSource} />}
           {view === "room" && <RoomView fr={fr} mobile={mobile} projects={projects} tasks={issues.filter(i => !isTaskDone(i.status))} pendingCode={roomInvite} onClearPending={() => setRoomInvite(null)} onBeforeEnter={async () => { if (tmr.st !== "idle") { await savePartial(tmr); setTmr({ st: "idle", left: DUR.work, total: DUR.work, type: "work", done: 0, tType: null, tId: null, startedAt: null, pauseReason: null, pausedAt: null }); } }} />}
+          {view === "focus" && <div style={{ marginBottom: 14 }}><FocusChart projects={projects} mobile={mobile} refreshKey={daySessions} /></div>}
           {view === "focus" && <FocusView daySessions={daySessions} dailyGoal={dailyGoal} onDailyGoal={changeDailyGoal} tmr={tmr} taskName={taskName} issues={issues} tests={testCases} start={startTmr} pause={pauseTmr} pauseWith={pauseWithReason} resume={resumeTmr} reset={resetTmr} focusOn={focusOn} tfm={tfm} tw={tw} queue={queue} projectId={activeProjectId} reload={reload} allSessions={allSessions} todaySessions={todaySessions} logManual={logManual} allNotes={notes} mobile={mobile} markDone={markDone} />}
           {view === "issues" && <IssuesView takeOpenId={takeOpenOnMount} issues={fi} files={files} fm={fm} filterType={filterType} setFilterType={setFilterType} filterFile={filterFile} setFilterFile={setFilterFile} filterPriority={filterPriority} setFilterPriority={setFilterPriority} updS={updIS} del={delI} onAdd={() => setModal({ type: "issue" })} onEdit={i => setModal({ type: "issue", edit: i })} links={links} tests={testCases} ulnk={ulnk} openLink={id => setLinkModal({ issueId: id })} focusOn={focusOn} pomCount={pomCount} fmtDue={fmtDue} notes={notes} onViewNote={setViewingNoteId} queue={queue} addToQ={async (t, id) => { await db.addToQueue(activeProjectId, t, id, queue.length); await reload(); }} />}
           {view === "tests" && <TestsView takeOpenId={takeOpenOnMount} tests={ft} files={files} fm={fm} filterFile={filterFile} setFilterFile={setFilterFile} exp={expandedTC} setExp={setExpandedTC} updS={updTS} del={delT} onAdd={() => setModal({ type: "test" })} onEdit={t => setModal({ type: "test", edit: t })} links={links} allIssues={issues} ulnk={ulnk} openLink={id => setLinkModal({ testId: id })} focusOn={focusOn} pomCount={pomCount} fmtDue={fmtDue} notes={notes} onViewNote={setViewingNoteId} queue={queue} addToQ={async (t, id) => { await db.addToQueue(activeProjectId, t, id, queue.length); await reload(); }} />}
@@ -505,10 +509,10 @@ export default function App({ session }) {
       {mobile && !meetingFocus && (() => {
         const tabs = isWorkshop
           ? [{ id: "today", l: "Today", ic: "☀" }, { id: "dashboard", l: "Home", ic: "⊞" }, { id: "calendar", l: "Sessions", ic: "▦" }, { id: "notes", l: "Notes", ic: "≡" }]
-          : [{ id: "today", l: "Today", ic: "☀" }, { id: "focus", l: "Focus", ic: "◎" }, { id: "log", l: "Log", ic: "◷" }, { id: "issues", l: "Tasks", ic: "☑" }];
+          : [{ id: "today", l: "Today", ic: "☀" }, { id: "focus", l: "Focus", ic: "◎" }, { id: "week", l: "Week", ic: "▤" }, { id: "issues", l: "Tasks", ic: "☑" }];
         const go = (id) => { setView(id); setSearchQ(""); setFilterType("all"); setFilterFile("all"); setFilterPriority("all"); setMoreOpen(false); };
         const inTabs = tabs.some(t => t.id === view);
-        const rest = nav.filter(n => !tabs.some(t => t.id === n.id) && shown(n.id));
+        const rest = [...nav.filter(n => !tabs.some(t => t.id === n.id) && shown(n.id)), ...(isWorkshop ? [] : [{ id: "log", l: "Focus log", ic: "◷" }])];
         const rowBtn = { display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "11px 4px", border: "none", background: "transparent", fontSize: 14, textAlign: "left", cursor: "pointer" };
         return (<>
           {tmr.st !== "idle" && view !== "focus" && view !== "today" && (

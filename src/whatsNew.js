@@ -1,5 +1,6 @@
 // "What's new" notes shown once at the top of the app. Newest first. Keep each to one short line.
 export const WHATS_NEW = [
+  { id: '2026-12-05', items: ['A calmer Today: “Plan your day” in the morning, one Up next list (due today included), and meetings with how much room they leave.', 'The focus chart moved to the Focus page.'] },
   { id: '2026-12-04', items: ['Settings now has its own page (account menu → Settings). Choose what shows in the sidebar for all projects or just one.', 'Quick adds go to a new Inbox project.', 'In a focus room, your task’s steps show right under the timer.'] },
   { id: '2026-12-03', items: ['Click a meeting to open its page: notes, action items and notes from earlier meetings.', 'The Week view now counts meeting time, so busy days show less room.', 'News is now free for everyone. Ask Claude to find news for your topics and it appears there.'] },
   { id: '2026-12-02', items: [
