@@ -2,9 +2,9 @@
 // month", the chosen day's morning and evening, and your recent entries.
 import { useState, useEffect, useMemo } from "react";
 import * as db from "../storage";
-import { MorningFields, EveningFields, Quote, SourcePicker } from "../components/JournalCards";
+import { MorningFields, EveningFields, Quote } from "../components/JournalCards";
 import { ymdLocal, hasMorning, hasEvening } from "../journal";
-import { useJournalEntry, useQuoteSource } from "../useJournal";
+import { useJournalEntry } from "../useJournal";
 
 const card = { background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 8, minWidth: 0 };
 const small = { padding: "4px 9px", borderRadius: 6, fontSize: 12, background: "transparent", color: "var(--soft)", border: "1px solid transparent", cursor: "pointer", fontFamily: "inherit" };
@@ -13,9 +13,8 @@ const longDate = (ymd, opts = { weekday: "short", month: "short", day: "numeric"
 const LINES = [["in_control", "In my control"], ["might_go_wrong", "Might go wrong"], ["did_well", "Did well"], ["fell_short", "Fell short"], ["do_better", "Tomorrow"]];
 const text = (e, k) => Array.isArray(e[k]) ? e[k].filter(s => s.trim()).join(" · ") : (e[k] || "").trim();
 
-function DayEditor({ date, today, onSaved }) {
+function DayEditor({ date, today, source, onSaved }) {
   const { entry, update, status } = useJournalEntry(date);
-  const [source, setSource] = useQuoteSource();
   if (!entry) return <div style={{ ...card, padding: 16, color: "var(--muted)", fontSize: 13 }}>Loading…</div>;
   const upd = (p) => { update(p); onSaved({ ...entry, ...p, entry_date: date }); };
   const head = { fontSize: 13, fontWeight: 600, color: "var(--title)" };
@@ -25,7 +24,6 @@ function DayEditor({ date, today, onSaved }) {
         <b style={{ fontSize: 15, fontWeight: 600, color: "var(--title)" }}>{date === today ? "Today" : longDate(date, { weekday: "long", month: "long", day: "numeric" })}</b>
         <span style={{ flex: 1 }} />
         <span style={{ fontSize: 11.5, color: "var(--muted)" }}>{status}</span>
-        <SourcePicker id="j-src-page" source={source} onChange={setSource} />
       </div>
       <Quote date={date} source={source} when="morning" size={15} />
       <span style={head}>Morning</span>
@@ -45,7 +43,7 @@ function EntryCard({ e, onOpen }) {
   );
 }
 
-export default function JournalView({ mobile }) {
+export default function JournalView({ mobile, quoteSource }) {
   const today = ymdLocal();
   const [entries, setEntries] = useState([]);
   const [sel, setSel] = useState(today);
@@ -104,7 +102,7 @@ export default function JournalView({ mobile }) {
             <span style={{ fontSize: 13 }}>“{otdLine}”</span>
           </button>
         )}
-        {!needle && <DayEditor key={sel} date={sel} today={today} onSaved={onSaved} />}
+        {!needle && <DayEditor key={sel} date={sel} today={today} source={quoteSource} onSaved={onSaved} />}
         <div style={{ ...card, padding: "4px 14px 6px", display: "flex", flexDirection: "column" }}>
           <span style={{ fontSize: 11, color: "var(--muted)", fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", padding: "10px 0 2px" }}>{needle ? `${shown.length} match${shown.length === 1 ? "" : "es"}` : "Earlier entries"}</span>
           {shown.map(e => <EntryCard key={e.entry_date} e={e} onOpen={(d) => { setQ(""); setSel(d); setMonth(new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, 1)); }} />)}

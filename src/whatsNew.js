@@ -1,0 +1,21 @@
+// "What's new" notes shown once at the top of the app. Newest first. Keep each to one short line.
+export const WHATS_NEW = [
+  { id: '2026-12-02', items: [
+    'Drag ⋮⋮ to reorder Up next on Today.',
+    'Long breaks now come only after 4 pomodoros in a row.',
+    'Focus room hosts can let others start and pause the timer.',
+    'Gita quotes in the journal are now in plain English.',
+  ] },
+  { id: '2026-12-01', items: ['New Journal: a short morning check-in and evening review.'] },
+  { id: '2026-11-29', items: ['Focus rooms: focus with friends on one shared timer.', 'Week view: plan your week by dragging tasks onto days.'] },
+]
+
+const KEY = 'qtrack_seen_news'
+export const lastSeenNews = () => { try { return localStorage.getItem(KEY) } catch { return null } }
+export const markNewsSeen = () => { try { localStorage.setItem(KEY, WHATS_NEW[0].id) } catch { /* storage blocked */ } }
+
+// Notes newer than what you last saw (first visit: just the newest)
+export function unseenNews(seen = lastSeenNews(), list = WHATS_NEW) {
+  if (!seen) return list.slice(0, 1).flatMap(n => n.items)
+  return list.filter(n => n.id > seen).flatMap(n => n.items)
+}

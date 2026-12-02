@@ -110,14 +110,14 @@ export default function RoomView({ fr, tasks, pendingCode, onClearPending, onBef
         <TaskPicker id="room-task-live" tasks={tasks} me={me} setMe={fr.setMe} />
         <ShareToggle me={me} setMe={fr.setMe} />
       </div>
-      {fr.isHost
+      {fr.canControl
         ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
             {room.state === 'running'
               ? <button disabled={fr.busy} onClick={() => fr.act('pause')} style={btn}>Pause for everyone</button>
               : <button disabled={fr.busy} onClick={() => fr.act('start')} style={primary}>{room.state === 'paused' ? 'Resume for everyone' : `Start ${onBreak ? 'break' : 'focus'} for everyone`}</button>}
             <button disabled={fr.busy} onClick={() => fr.act('skip')} style={{ ...btn, border: 'none' }}>Skip to {onBreak ? 'focus' : 'break'}</button>
           </div>
-        : <div style={{ fontSize: 12, color: 'var(--muted)' }}>{room.state === 'idle' ? 'Waiting for the host to start' : room.state === 'paused' ? 'The host paused the timer' : 'The host controls the timer'}</div>}
+        : <div style={{ fontSize: 12, color: 'var(--muted)' }}>{room.state === 'idle' ? 'Waiting for the host to start' : room.state === 'paused' ? 'The host paused the timer' : 'The host or anyone they allow controls the timer'}</div>}
       {fr.error && <div role="alert" style={{ fontSize: 12.5, color: 'var(--pink)' }}>{fr.error}</div>}
     </div>
   )
@@ -130,10 +130,16 @@ export default function RoomView({ fr, tasks, pendingCode, onClearPending, onBef
         <div key={p.user_id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '8px 2px', borderBottom: '1px solid var(--line)', minWidth: 0 }}>
           <Avatar name={p.name} color={room.state === 'running' ? color : null} />
           <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, flex: 1 }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{p.name}{p.user_id === fr.userId ? ' (you)' : ''}</span>
+            <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>{p.name}{p.user_id === fr.userId ? ' (you)' : ''}
+              {p.user_id === room.host_id && <span style={{ fontWeight: 400, color: 'var(--muted)', fontSize: 11.5 }}> · host</span>}</span>
             <span style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.task || 'Task not shared'}</span>
           </div>
           <span style={{ fontSize: 11.5, color: room.state === 'running' ? color : 'var(--muted)', whiteSpace: 'nowrap' }}>{status}</span>
+          {fr.isHost && p.user_id !== fr.userId && p.user_id !== room.host_id && (() => {
+            const on = fr.members.some(m => m.user_id === p.user_id && m.can_control)
+            return <button onClick={() => fr.setControl(p.user_id, !on)} aria-pressed={on} title={on ? 'Can start and pause the timer. Click to remove.' : 'Let them start and pause the timer'}
+              style={{ ...btn, padding: '3px 8px', fontSize: 11.5, color: on ? 'var(--text)' : 'var(--muted)', background: on ? 'var(--bg)' : 'transparent' }}>{on ? '⏯ Can control' : '⏯ Allow'}</button>
+          })()}
         </div>
       ))}
       {others === 0 && people.length > 0 && <div style={{ fontSize: 12.5, color: 'var(--muted)', padding: '8px 0' }}>Nobody else yet. Send your invite link.</div>}

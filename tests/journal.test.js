@@ -45,3 +45,13 @@ describe('journal helpers', () => {
   })
   it('formats local dates', () => { expect(ymdLocal(new Date(2026, 0, 5))).toBe('2026-01-05') })
 })
+
+import { unseenNews } from '../src/whatsNew.js'
+describe("what's new", () => {
+  const list = [{ id: '2026-12-02', items: ['c', 'd'] }, { id: '2026-12-01', items: ['b'] }, { id: '2026-11-29', items: ['a'] }]
+  it('shows notes newer than the last one seen', () => {
+    expect(unseenNews('2026-11-29', list)).toEqual(['c', 'd', 'b'])
+    expect(unseenNews('2026-12-02', list)).toEqual([])
+  })
+  it('shows only the newest on a first visit', () => { expect(unseenNews(null, list)).toEqual(['c', 'd']) })
+})

@@ -1036,3 +1036,13 @@ export async function setQuoteSource(source) {
   const { error } = await supabase.from('user_settings').upsert({ user_id, quote_source: source, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
   if (error) throw error
 }
+
+// Today's Up next in a new order: every row becomes a queue entry, positioned in that order
+// rows: [{ kind: 'issue' | 'test', id, project_id }], queue: today's queue entries ({ id, item_id })
+export async function setUpNextOrder(rows, queue) {
+  const user_id = await uid()
+  const qid = Object.fromEntries((queue || []).map(q => [q.item_id, q.id]))
+  await Promise.all(rows.map((r, i) => qid[r.id]
+    ? supabase.from('task_queue').update({ position: i }).eq('id', qid[r.id])
+    : supabase.from('task_queue').insert({ user_id, project_id: r.project_id, item_type: r.kind, item_id: r.id, position: i })))
+}

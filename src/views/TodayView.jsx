@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import * as db from "../storage";
 import TaskDetailsPanel from "../components/TaskDetailsPanel";
 import FocusChart from "../components/FocusChart";
@@ -35,7 +35,7 @@ function Ring({ size, stroke, left, total, color }) {
   return (<svg width={size} height={size} style={{ transform: "rotate(-90deg)", flexShrink: 0 }}><circle cx={size / 2} cy={size / 2} r={r} fill="none" style={{ stroke: "var(--line)" }} strokeWidth={stroke} /><circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeDasharray={c} strokeDashoffset={c * (1 - p)} strokeLinecap="round" /></svg>);
 }
 
-export default function TodayView({ projects, activeProjectId, tmr, taskName, onStart, onPause, onResume, onDone, onOpenFocus, onFocusMeeting, onAddScribble, onOpenItem, onReload, onQuickStart, onKeepGoing, onQuickStop, onOpenJournal, mobile, refreshOn }) {
+export default function TodayView({ projects, activeProjectId, tmr, taskName, onStart, onPause, onResume, onDone, onOpenFocus, onFocusMeeting, onAddScribble, onOpenItem, onReload, onQuickStart, onKeepGoing, onQuickStop, onOpenJournal, quoteSource, mobile, refreshOn }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState(null);
   const [scribble, setScribble] = useState("");
@@ -64,7 +64,34 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
   const earlierKeys = new Set(earlier.map(keyOf));
   const dueToday = (data?.due || []).filter(it => it.due_date >= data.today);
   // Up next: what's planned for today first, then the queue
-  const upNext = uniq([...(data?.planned || []), ...(data?.queue || []).map(q => q.item)]).filter(r => !earlierKeys.has(keyOf(r)));
+  const upNextBase = uniq([...(data?.queue || []).map(q => q.item), ...(data?.planned || [])]).filter(r => !earlierKeys.has(keyOf(r)));
+  // Drag ⋮⋮ to reorder (mouse or touch); the new order is saved as the queue
+  const [dragOrder, setDragOrder] = useState(null); // keys while dragging or saving
+  const [dragKey, setDragKey] = useState(null);
+  const dragRef = useRef(null);
+  const upNext = dragOrder ? dragOrder.map(k => upNextBase.find(r => keyOf(r) === k)).filter(Boolean) : upNextBase;
+  const startDrag = (e, key) => {
+    e.preventDefault();
+    const keys = upNextBase.slice(0, 8).map(keyOf);
+    dragRef.current = { key, keys };
+    setDragOrder(keys); setDragKey(key);
+    const move = (ev) => {
+      const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest("[data-upnext]");
+      const d = dragRef.current; if (!el || !d) return;
+      const over = el.getAttribute("data-upnext"); if (over === d.key) return;
+      const next = d.keys.filter(k => k !== d.key); next.splice(next.indexOf(over) + (d.keys.indexOf(over) > d.keys.indexOf(d.key) ? 1 : 0), 0, d.key);
+      d.keys = next; setDragOrder(next);
+    };
+    const up = async () => {
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+      const d = dragRef.current; dragRef.current = null; setDragKey(null);
+      const rows = d.keys.map(k => upNextBase.find(r => keyOf(r) === k)).filter(Boolean);
+      if (rows.map(keyOf).join() === upNextBase.slice(0, 8).map(keyOf).join()) { setDragOrder(null); return; }
+      try { await db.setUpNextOrder(rows, data?.queue); await load(); } catch (err) { alert("Couldn't save the order: " + (err.message || err)); }
+      setDragOrder(null);
+    };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+  };
   const lists = { queue: upNext.slice(0, 8), due: dueToday.slice(0, 8), earlier: earlier.slice(0, 8) };
   const refDate = (it) => (it.due_date && it.due_date < data.today ? it.due_date : it.planned_for || it.due_date);
   const fromText = (d) => { const n = daysBetween(d, data.today); if (n === 1) return "from yesterday"; const dt = new Date(d + "T00:00:00"); return n < 7 ? `from ${dt.toLocaleDateString("en-US", { weekday: "short" })}` : `from ${dt.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`; };
@@ -118,8 +145,8 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
       </div>
 
       {/* Journal: evening review from 5 pm, morning check-in */}
-      {new Date().getHours() >= 17 && <EveningCard date={ymdLocal()} mobile={mobile} leftovers={(data?.planned || []).filter(it => !earlierKeys.has(keyOf(it)))} onReplan={() => setReplanning((data?.planned || []).filter(it => !earlierKeys.has(keyOf(it))))} onOpenJournal={onOpenJournal} />}
-      <MorningCard date={ymdLocal()} onOpenJournal={onOpenJournal} onAddTask={async (t) => {
+      {new Date().getHours() >= 17 && <EveningCard date={ymdLocal()} source={quoteSource} mobile={mobile} leftovers={(data?.planned || []).filter(it => !earlierKeys.has(keyOf(it)))} onReplan={() => setReplanning((data?.planned || []).filter(it => !earlierKeys.has(keyOf(it))))} onOpenJournal={onOpenJournal} />}
+      <MorningCard date={ymdLocal()} source={quoteSource} onOpenJournal={onOpenJournal} onAddTask={async (t) => {
         if (!activeProjectId) return false;
         try { await db.createQuickTask(activeProjectId, t, data?.today || ymdLocal()); changed(); return true; } catch (e) { alert("Couldn't add the task: " + (e.message || e)); return false; }
       }} />
@@ -196,7 +223,9 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
           {!data ? <Empty>Loading…</Empty> : upNext.length === 0 ? <Empty>Nothing lined up. Plan tasks for today in Week, or add one here.</Empty> :
             lists.queue.map(item => {
               const isNow = running && tmr.tId === item.id;
-              return (<div key={item.kind + item.id} style={rowStyle("queue", item)}>
+              const dragging = dragKey === keyOf(item);
+              return (<div key={item.kind + item.id} data-upnext={keyOf(item)} style={{ ...rowStyle("queue", item), opacity: dragging ? 0.55 : 1 }}>
+                <span aria-label="Drag to reorder" title="Drag to reorder" onPointerDown={e => startDrag(e, keyOf(item))} style={{ cursor: "grab", touchAction: "none", color: "var(--muted)", fontSize: 13, padding: "0 2px", userSelect: "none", lineHeight: 1 }}>⋮⋮</span>
                 <button title="Start focus" onClick={() => onStart(item.kind, item)} style={{ ...iconBtn, color: isNow ? "var(--red)" : "var(--sub)" }}>{isNow ? "●" : "▶"}</button>
                 <span title="Show details" onClick={() => openItem("queue", item)} style={titleBtn("queue", item)}>{item.title}</span>
                 {proj(item.project_id)}

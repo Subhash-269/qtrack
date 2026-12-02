@@ -27,14 +27,16 @@ describe('plan_week and get_week', () => {
 
   it('plans tasks onto days, shows them per day with pomodoros, and one undo reverses all', async () => {
     const [a, b] = await openTasks()
-    const mon = weekOf(new Date().toISOString().slice(0, 10)).start
-    const { data, summary } = await call('plan_week', { moves: [{ task_id: a.id, day: mon }, { task_id: b.id, day: addDays(mon, 2) }] })
+    // Future days only (plan_week skips past days), so the test works on any day of the week
+    const d1 = addDays(new Date().toISOString().slice(0, 10), 1), d2 = addDays(d1, 1)
+    const { data, summary } = await call('plan_week', { moves: [{ task_id: a.id, day: d1 }, { task_id: b.id, day: d2 }] })
     expect(summary).toMatch(/^Planned 2 tasks across 2 days/)
-    const wk = await call('get_week', { date: mon })
+    const day = async (d) => (await call('get_week', { date: d })).data.days.find(x => x.date === d)
+    const wk = await call('get_week', { date: d1 })
     expect(wk.data.week_starts_on).toBe('monday')
-    expect(wk.data.days[0].items.map(i => i.id)).toContain(a.id)
-    expect(wk.data.days[2].items.map(i => i.id)).toContain(b.id)
-    expect(wk.data.days[0].planned_pomodoros).toBeGreaterThan(0)
+    expect((await day(d1)).items.map(i => i.id)).toContain(a.id)
+    expect((await day(d2)).items.map(i => i.id)).toContain(b.id)
+    expect((await day(d1)).planned_pomodoros).toBeGreaterThan(0)
     expect(wk.data.unplanned.map(i => i.id)).not.toContain(a.id)
     // deadlines don't change
     expect((await openTasks()).find(t => t.id === a.id).due_date ?? null).toBe(a.due_date ?? null)

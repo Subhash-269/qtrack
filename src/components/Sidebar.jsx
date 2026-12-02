@@ -1,4 +1,5 @@
 import { THEMES, swatch } from "../theme";
+import { QUOTE_SOURCES } from "../quotes";
 import { useState, useEffect, useRef } from "react";
 import * as db from "../storage";
 import { PROJECT_COLORS, projectColor, projectInitials } from "./projectColors";
@@ -193,7 +194,7 @@ export function DeleteProjectDialog({ project, canDelete, onCancel, onArchive, o
 // ---------- sidebar ----------
 
 export default function Sidebar(props) {
-  const { sb, onToggle, nav, hideableNav, hiddenTabs, onToggleTab, view, onNav, tmr, taskName, projects, activeProjectId, onSelectProject, onRename, onRecolor, onArchive, onDelete, onNewProject, onAssistant, onTutorial, onSignOut, email, isDemo, theme, onTheme, weekStart, onWeekStart } = props;
+  const { sb, onToggle, nav, hideableNav, hiddenTabs, onToggleTab, view, onNav, tmr, taskName, projects, activeProjectId, onSelectProject, onRename, onRecolor, onArchive, onDelete, onNewProject, onAssistant, onTutorial, onSignOut, email, isDemo, theme, onTheme, weekStart, onWeekStart, quoteSource, onQuoteSource } = props;
   const [switcher, setSwitcher] = useState(null);   // anchor rect while the project switcher is open
   const [account, setAccount] = useState(null);     // anchor rect while the account menu is open
   const [showViews, setShowViews] = useState(false);
@@ -311,6 +312,7 @@ export default function Sidebar(props) {
           <MenuItem icon="◐" onClick={() => setShowThemes(!showThemes)}>Theme · {THEMES.find(t => t.id === theme)?.label} {showThemes ? "▾" : "▸"}</MenuItem>
           {showThemes && <div style={{ padding: "2px 4px 6px 22px" }}><ThemePicker value={theme} onChange={onTheme} /></div>}
           <MenuItem icon="▤" onClick={() => onWeekStart(weekStart === 0 ? 1 : 0)}>Week starts on · {weekStart === 0 ? "Sunday" : "Monday"}</MenuItem>
+          {onQuoteSource && <MenuItem icon="✎" onClick={() => onQuoteSource(QUOTE_SOURCES[(QUOTE_SOURCES.findIndex(s => s.value === quoteSource) + 1) % QUOTE_SOURCES.length].value)}>Journal quotes · {QUOTE_SOURCES.find(s => s.value === quoteSource)?.label || "Stoics + Gita"}</MenuItem>}
           <MenuItem icon="✦" onClick={() => { setAccount(null); onAssistant(); }}>Assistant access</MenuItem>
           <MenuItem icon="?" onClick={() => { setAccount(null); onTutorial(); }}>Replay tutorial</MenuItem>
           <Sep />
