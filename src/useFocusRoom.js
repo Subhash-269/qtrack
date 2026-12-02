@@ -7,7 +7,9 @@ import * as R from './rooms'
 const NAME_KEY = 'qtrack_room_name'
 const loadName = () => { try { return localStorage.getItem(NAME_KEY) || '' } catch { return '' } }
 
-export default function useFocusRoom({ userId, defaultName, onLogFocus }) {
+export const ALONE_GRACE_MS = 60 * 1000
+
+export default function useFocusRoom({ userId, defaultName, onLogFocus, onAlone }) {
   const [room, setRoom] = useState(null)
   const [skew, setSkew] = useState(0)
   const [people, setPeople] = useState([])
@@ -19,7 +21,8 @@ export default function useFocusRoom({ userId, defaultName, onLogFocus }) {
   const [nowMs, setNow] = useState(() => Date.now())
   const [me, setMeState] = useState(() => ({ name: loadName() || defaultName || 'Me', task: null, share: false }))
   const chRef = useRef(null), segRef = useRef(null), roomRef = useRef(null), meRef = useRef(me), logRef = useRef(onLogFocus), tickRef = useRef(0), toastRef = useRef(null)
-  useEffect(() => { roomRef.current = room; meRef.current = me; logRef.current = onLogFocus })
+  const aloneRef = useRef(onAlone), hadOthersRef = useRef(false)
+  useEffect(() => { roomRef.current = room; meRef.current = me; logRef.current = onLogFocus; aloneRef.current = onAlone })
 
   const roomId = room?.id
   const applyRow = (row, own) => {
@@ -59,6 +62,20 @@ export default function useFocusRoom({ userId, defaultName, onLogFocus }) {
   useEffect(() => { if (phase && roomRef.current) chRef.current?.onRoom(roomRef.current) }, [phase, roomId])
 
   const clock = R.roomClock(room, nowMs, skew)
+
+  // Everyone else left: after a minute (so a refresh doesn't count), hand the time left to the solo timer
+  const others = people.filter(p => p.user_id !== userId).length
+  useEffect(() => {
+    if (!roomId) { hadOthersRef.current = false; return }
+    if (others > 0) { hadOthersRef.current = true; return }
+    if (!hadOthersRef.current) return // nobody joined yet: you're waiting for friends
+    const t = setTimeout(() => {
+      const r = roomRef.current; if (!r) return
+      const c = R.roomClock(r, Date.now(), skew)
+      aloneRef.current?.({ name: r.name, phase: r.phase, round: r.round, left: c.left, total: c.total, running: c.running, task: meRef.current.task })
+    }, ALONE_GRACE_MS)
+    return () => clearTimeout(t)
+  }, [others, roomId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // When the phase runs out, any member moves the room on (the database ignores repeats)
   useEffect(() => {
