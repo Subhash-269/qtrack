@@ -132,6 +132,7 @@ Then run `/mcp`, pick `qtrack`, and approve access. In Claude.ai or Claude Deskt
 | `get_week`: planned days, unplanned tasks, deadlines | `plan_week`: put tasks on days for the week |
 | `list_meetings`: meetings between two dates | `log_focus`: record pomodoros or exact minutes done without the timer |
 | | `add_meeting`, `update_meeting` (move, cancel, attended, notes), `delete_meeting` |
+| `get_news_topics`: what each project follows | `save_news`: save articles Claude found to a project's News tab |
 | | `archive_project` / `restore_project`, `delete_task`, `undo` |
 
 **Safety**

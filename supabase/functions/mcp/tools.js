@@ -6,7 +6,7 @@ import { dayBounds, getToday, searchTasks, getFocusStats } from '../_shared/toda
 import {
   UserError, WRITE_LIMIT_PER_HOUR, getTimer, startFocus, pauseFocus, resumeFocus, stopFocus,
   addTask, addToQueue, captureNote, deleteTask, updateTask, logFocus, replanDay, breakDownTask, planWeek, weekSummary, undoCall, writesAllowed, writesInLastHour,
-  listProjects, setProjectArchived, listMeetings, addMeeting, updateMeeting, deleteMeeting,
+  listProjects, setProjectArchived, listMeetings, addMeeting, updateMeeting, deleteMeeting, getNewsTopics, saveNews,
 } from '../_shared/actions.js'
 
 const tzField = (z) => z.string().optional().describe('IANA timezone of the user, e.g. "America/New_York". Defaults to UTC. Decides what "today" means.')
@@ -321,6 +321,34 @@ export const TOOLS = {
     description: 'Permanently delete one meeting occurrence by meeting_id. Prefer update_meeting with cancelled: true when it simply isn’t happening; confirm with the user before deleting. Undo restores it for 10 minutes.',
     input: (z) => ({ meeting_id: z.string() }),
     run: ({ client, userId }, args) => deleteMeeting(client, userId, args),
+  },
+
+  get_news_topics: {
+    scope: 'read',
+    title: 'News topics',
+    description: 'What each project follows in its News tab (topics), how many articles are saved and their links, so you can search the web for fresh ones and skip what is already saved. Then call save_news.',
+    input: (z) => ({ project: z.string().optional().describe('One project by name; default all') }),
+    run: ({ client, userId }, args) => getNewsTopics(client, userId, args),
+  },
+
+  save_news: {
+    scope: 'write',
+    title: 'Save news',
+    description: 'Save articles you found (with your own web search) to a project’s News tab: title, link, source, a one-sentence summary in plain words, and which topic it matches. Only real links you actually found; never invent articles. Links already saved are skipped. Set replace to clear old unbookmarked articles first. Can also set the project’s topics. Undo removes what was saved.',
+    input: (z) => ({
+      project: z.string().optional().describe('Project name; default the one used most recently'),
+      articles: z.array(z.object({
+        title: z.string().min(1).max(300),
+        url: z.string().describe('https link to the article'),
+        source: z.string().max(100).optional(),
+        summary: z.string().max(600).optional().describe('One or two plain sentences'),
+        topic: z.string().max(100).optional(),
+        published_at: z.string().max(40).optional().describe('Date, e.g. 2026-12-02'),
+      })).max(20).optional(),
+      topics: z.array(z.string().max(80)).max(12).optional().describe('Replace the project’s news topics'),
+      replace: z.boolean().optional().describe('Clear old articles (bookmarked ones stay)'),
+    }),
+    run: ({ client, userId }, args) => saveNews(client, userId, args),
   },
 
   delete_task: {

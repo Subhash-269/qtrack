@@ -660,3 +660,60 @@ export async function deleteMeeting(client, userId, { meeting_id }) {
   const row = { ...m }; delete row.user_id
   return { summary: `Deleted "${m.title}" on ${m.meeting_date}.`, data: { meeting_id: m.id, title: m.title, date: m.meeting_date }, undo: [{ op: 'insert', table: 'meetings', rows: [row] }] }
 }
+
+// ---------- news ----------
+// Claude does the searching (with its own web tools); QTrack only stores what it finds, per project.
+
+const topicsOf = (p) => { try { return Array.isArray(p.news_topics) ? p.news_topics : JSON.parse(p.news_topics || '[]') } catch { return [] } }
+
+export async function getNewsTopics(client, userId, { project }) {
+  const list = project ? [await resolveProject(client, userId, project)] : await projects(client, userId)
+  const ids = list.map(p => p.id)
+  const saved = ids.length ? many(await client.from('news_cache').select('project_id, url, title, fetched_at, bookmarked').eq('user_id', userId).in('project_id', ids)) : []
+  const out = list.map(p => {
+    const mine = saved.filter(s => s.project_id === p.id)
+    const last = mine.map(s => s.fetched_at).filter(Boolean).sort().pop() || null
+    return { project: p.name, topics: topicsOf(p), saved_articles: mine.length, last_saved: last, saved_urls: mine.map(s => s.url).slice(0, 50) }
+  })
+  const withTopics = out.filter(p => p.topics.length)
+  return { summary: withTopics.length ? `${withTopics.length} project${withTopics.length === 1 ? ' has' : 's have'} news topics.` : 'No project has news topics yet. Ask the user what to follow, then save_news with topics.', data: { projects: out } }
+}
+
+export async function saveNews(client, userId, { project, articles = [], topics, replace }) {
+  const p = await resolveProject(client, userId, project)
+  const undo = []
+  let topicNote = ''
+  if (topics) {
+    const clean = [...new Set(topics.map(t => t.trim()).filter(Boolean))].slice(0, 12)
+    one(await client.from('projects').update({ news_topics: clean }).eq('id', p.id).eq('user_id', userId))
+    undo.push({ op: 'update', table: 'projects', id: p.id, values: { news_topics: p.news_topics ?? [] } })
+    topicNote = ` Topics: ${clean.join(', ') || 'none'}.`
+  }
+  const existing = many(await client.from('news_cache').select('*').eq('user_id', userId).eq('project_id', p.id))
+  if (replace) {
+    const old = existing.filter(r => !r.bookmarked)
+    if (old.length) {
+      one(await client.from('news_cache').delete().in('id', old.map(r => r.id)).eq('user_id', userId))
+      undo.push({ op: 'insert', table: 'news_cache', rows: old.map(r => { const x = { ...r }; delete x.user_id; return x }) })
+    }
+  }
+  const keep = replace ? existing.filter(r => r.bookmarked) : existing
+  const seen = new Set(keep.map(r => r.url))
+  const now = new Date().toISOString()
+  const rows = []
+  for (const a of articles.slice(0, 20)) {
+    let url
+    try { url = new URL(a.url); if (!/^https?:$/.test(url.protocol)) continue } catch { continue }
+    if (!a.title?.trim() || seen.has(url.href)) continue
+    seen.add(url.href)
+    rows.push({ user_id: userId, project_id: p.id, title: a.title.trim().slice(0, 300), url: url.href, source: (a.source || url.hostname.replace(/^www\./, '')).slice(0, 100), summary: (a.summary || '').trim().slice(0, 600), topic_match: (a.topic || '').slice(0, 100), topic_type: 'custom', published_at: a.published_at || '', fetched_at: now })
+  }
+  const saved = rows.length ? many(await client.from('news_cache').insert(rows).select()) : []
+  saved.forEach(s => undo.unshift({ op: 'delete', table: 'news_cache', id: s.id }))
+  const skipped = articles.length - saved.length
+  return {
+    summary: `Saved ${saved.length} article${saved.length === 1 ? '' : 's'} to ${p.name}'s News${skipped ? ` (${skipped} skipped: already there or no valid link)` : ''}.${topicNote}`,
+    data: { project: p.name, saved: saved.length, skipped, articles: saved.map(s => ({ title: s.title, url: s.url, source: s.source })) },
+    undo: undo.length ? undo : null,
+  }
+}

@@ -467,3 +467,22 @@ describe('meetings', () => {
     await expect(call('add_meeting', { title: 'X', date, start: '16:00', end: '15:00' })).rejects.toThrow(/end after/)
   })
 })
+
+describe('news', () => {
+  beforeEach(allowWrites)
+  it('saves articles and topics to a project, skips duplicates and bad links, undo removes them', async () => {
+    const proj = (await call('list_projects', {})).data.projects[0].name
+    const first = await call('save_news', { project: proj, topics: ['AI agents', 'Postgres'], articles: [
+      { title: 'Agents in practice', url: 'https://example.com/a', summary: 'How teams use agents.', topic: 'AI agents' },
+      { title: 'Bad link', url: 'javascript:alert(1)' },
+    ] })
+    expect(first.summary).toMatch(/^Saved 1 article/)
+    expect(first.summary).toMatch(/Topics: AI agents, Postgres/)
+    const again = await call('save_news', { project: proj, articles: [{ title: 'Agents in practice', url: 'https://example.com/a' }] })
+    expect(again.data.saved).toBe(0)
+    const t = await call('get_news_topics', { project: proj })
+    expect(t.data.projects[0]).toMatchObject({ topics: ['AI agents', 'Postgres'], saved_articles: 1 })
+    await call('undo', { undo_id: first.data.undo_id })
+    expect((await call('get_news_topics', { project: proj })).data.projects[0].saved_articles).toBe(0)
+  })
+})

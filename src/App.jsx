@@ -129,7 +129,6 @@ export default function App({ session }) {
   const [showTutorial, setShowTutorial] = useState(false);
   const [people, setPeople] = useState([]);
   const [newsCache, setNewsCache] = useState([]);
-  const [userTier, setUserTier] = useState("free");
   const mobile = useIsMobile(); const [moreOpen, setMoreOpen] = useState(false);
   const [deletingProject, setDeletingProject] = useState(null);
   const [theme, setTheme] = useState(getThemePref); // re-renders everything when the theme changes
@@ -310,7 +309,6 @@ export default function App({ session }) {
   };
 
   useEffect(() => { if (!initRef.current) { initRef.current = true; loadProjects(); db.getDailyGoal().then(setDailyGoalState).catch(() => {}); db.getWeekStart().then(setWeekStartState).catch(() => {}); db.getQuoteSource().then(setQuoteSourceState).catch(() => {}); loadDay(); db.getUserProfile().then(p => {
-    setUserTier(p.tier || "free");
     if (p.settings && typeof p.settings === "object") {
       if (p.settings.hiddenTabs) setHiddenTabsMap(p.settings.hiddenTabs);
       if (p.settings.dashConfig) try { localStorage.setItem("qtrack_dash_config_v2", JSON.stringify(p.settings.dashConfig)); } catch {}
@@ -339,7 +337,6 @@ export default function App({ session }) {
 
   const activeProject = projects.find(p => p.id === activeProjectId);
   const isWorkshop = activeProject?.type === "workshop";
-  const isPremium = userTier === "premium" || userTier === "founder";
 
   const nav = (isWorkshop ? [
     { id: "today", l: "Today", ic: "☀" },
@@ -362,7 +359,7 @@ export default function App({ session }) {
     { id: "notes", l: "Notes", ic: "≡", cnt: notes.length || 0 },
     { id: "news", l: "News", ic: "☰", cnt: 0 },
     { id: "board", l: "Board", ic: "⊟", cnt: cards.length || 0 },
-  ]).filter(n => n.id !== "news" || isPremium);
+  ]);
 
   const addProject = async (n, type = "project") => { const p = await db.createProject(n, type); setProjects([...projects, p]); setActiveProjectId(p.id); setModal(null); };
   const renameProject = async (id, n) => { if (!n.trim()) return; await db.renameProject(id, n.trim()); setProjects(projects.map(p => p.id === id ? { ...p, name: n.trim() } : p)); };
@@ -3466,6 +3463,10 @@ Return ONLY valid JSON array, no markdown, no backticks, no preamble.`;
 
   return (
     <div>
+      {/* Claude (over MCP) can search the web and save articles here: no API key needed */}
+      <div style={{ marginBottom: 16, padding: "10px 14px", background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 8, fontSize: 12.5, color: "var(--soft)", lineHeight: 1.5 }}>
+        <b style={{ color: "var(--text)" }}>Easiest way:</b> with QTrack connected to Claude, ask <i>“Find this week’s news for my {project?.name || "project"} topics and save it to QTrack.”</i> Articles appear here.
+      </div>
       {/* Topics */}
       <div style={{ marginBottom: 16 }}>
         <div style={{ fontSize: 10, color: "var(--muted)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>Your topics</div>
