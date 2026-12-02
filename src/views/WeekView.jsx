@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { meetingPomodoros, dayCapacity } from "../../supabase/functions/_shared/week.js";
 import * as db from "../storage";
 import TaskDetailsPanel from "../components/TaskDetailsPanel";
 import { projectColor } from "../components/projectColors";
@@ -93,9 +94,11 @@ export default function WeekView({ projects, activeProjectId, dailyGoal, weekSta
     const p = dayParts(d.date);
     const planned = d.items.reduce((a, r) => a + est(r), 0);
     const doneN = d.items.filter(isDone).length;
-    const overBy = planned - goal;
-    const isToday = d.date === today, past = d.date < today;
     const meets = (data?.meetings || []).filter(m => m.meeting_date === d.date);
+    // Meetings take their share of the goal first (30 min each = 1 pomodoro)
+    const meetP = Math.min(goal, meetingPomodoros(meets)), room = dayCapacity(goal, meets);
+    const overBy = planned - room;
+    const isToday = d.date === today, past = d.date < today;
     const dues = (data?.deadlines || []).filter(r => r.due_date === d.date && r.planned_for !== d.date);
     return (
       <div key={d.date} {...dropProps(d.date)} style={{ background: over === d.date ? "var(--raise2)" : "var(--surface)", border: `1px solid ${over === d.date ? "var(--dim)" : isToday ? "var(--dim)" : "var(--line)"}`, boxShadow: isToday ? "inset 0 2px 0 var(--red)" : "none", borderRadius: 8, padding: 8, display: "flex", flexDirection: "column", gap: 6, minWidth: 0, opacity: past && !isToday ? 0.7 : 1 }}>
@@ -103,9 +106,12 @@ export default function WeekView({ projects, activeProjectId, dailyGoal, weekSta
           <b style={{ fontSize: 12.5, fontWeight: 600, color: "var(--title)" }}>{p.dow} {p.day}</b>
           <span style={{ fontSize: 10.5, color: "var(--muted)" }}>{isToday ? "today" : past && d.items.length && doneN === d.items.length ? "done" : ""}</span>
         </div>
-        <div style={{ height: 5, borderRadius: 3, background: "var(--line)", overflow: "hidden" }}><i style={{ display: "block", height: "100%", width: `${Math.min(100, (planned / goal) * 100)}%`, background: overBy > 0 ? "var(--amber)" : "var(--green)", borderRadius: 3 }} /></div>
+        <div title={meetP ? `Meetings use ${meetP} of your ${goal} pomodoros, leaving room for ${room}` : undefined} style={{ height: 5, borderRadius: 3, background: "var(--line)", overflow: "hidden", display: "flex" }}>
+          {meetP > 0 && <i style={{ display: "block", height: "100%", width: `${(meetP / goal) * 100}%`, background: "var(--purple)" }} />}
+          <i style={{ display: "block", height: "100%", width: `${Math.min(100 - (meetP / goal) * 100, (planned / goal) * 100)}%`, background: overBy > 0 ? "var(--amber)" : "var(--green)" }} />
+        </div>
         <div style={{ display: "flex", justifyContent: "space-between", fontFamily: "'SF Mono', monospace", fontSize: 10.5, color: overBy > 0 ? "var(--amber)" : "var(--muted)" }}>
-          <span>{planned} / {goal}</span><span>{overBy > 0 ? `over by ${overBy}` : doneN ? `${doneN} done` : ""}</span>
+          <span>{planned} of {room}{meetP > 0 ? " free" : ""}</span><span>{overBy > 0 ? `over by ${overBy}` : doneN ? `${doneN} done` : ""}</span>
         </div>
         {meets.map(m => <span key={m.id} style={{ fontSize: 10.5, color: "var(--purple)", background: "var(--tint-purple-bg)", border: "1px solid var(--tint-purple-bd)", borderRadius: 5, padding: "3px 6px" }}>◎ {fmtTime(m.start_time)} {m.title}</span>)}
         {d.items.map(cardEl)}
