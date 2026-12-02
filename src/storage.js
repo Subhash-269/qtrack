@@ -1039,12 +1039,33 @@ export async function setQuoteSource(source) {
 
 // Today's Up next in a new order: every row becomes a queue entry, positioned in that order
 // rows: [{ kind: 'issue' | 'test', id, project_id }], queue: today's queue entries ({ id, item_id })
+// rows must be the whole Up next list in its new order. Every queue entry gets a unique position
+// (other open ones keep their order after these), and entries for finished or deleted items are
+// cleared: they used to keep old positions and tie with live ones, so the order came back scrambled.
 export async function setUpNextOrder(rows, queue) {
   const user_id = await uid()
-  const qid = Object.fromEntries((queue || []).map(q => [q.item_id, q.id]))
-  await Promise.all(rows.map((r, i) => qid[r.id]
-    ? supabase.from('task_queue').update({ position: i }).eq('id', qid[r.id])
-    : supabase.from('task_queue').insert({ user_id, project_id: r.project_id, item_type: r.kind, item_id: r.id, position: i })))
+  const { data: all, error } = await supabase.from('task_queue').select('id, item_id, item_type, position, created_at').eq('user_id', user_id)
+  if (error) throw error
+  const ids = (t) => (all || []).filter(q => q.item_type === t).map(q => q.item_id)
+  const [iss, tst] = await Promise.all([
+    ids('issue').length ? supabase.from('issues').select('id, status').in('id', ids('issue')) : { data: [] },
+    ids('test').length ? supabase.from('test_cases').select('id, status').in('id', ids('test')) : { data: [] },
+  ])
+  const open = new Set([...(iss.data || []).filter(r => !isTaskDone(r.status)), ...(tst.data || []).filter(r => r.status !== 'pass')].map(r => r.id))
+  const shown = new Set(rows.map(r => r.id))
+  const stale = (all || []).filter(q => !open.has(q.item_id) && !shown.has(q.item_id)).map(q => q.id)
+  const others = (all || []).filter(q => open.has(q.item_id) && !shown.has(q.item_id))
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0) || String(a.created_at).localeCompare(String(b.created_at)))
+  const qid = Object.fromEntries((all || queue || []).map(q => [q.item_id, q.id]))
+  const results = await Promise.all([
+    ...rows.map((r, i) => qid[r.id]
+      ? supabase.from('task_queue').update({ position: i }).eq('id', qid[r.id])
+      : supabase.from('task_queue').insert({ user_id, project_id: r.project_id, item_type: r.kind, item_id: r.id, position: i })),
+    ...others.map((q, j) => supabase.from('task_queue').update({ position: rows.length + j }).eq('id', q.id)),
+    ...(stale.length ? [supabase.from('task_queue').delete().in('id', stale)] : []),
+  ])
+  const failed = results.find(r => r.error)
+  if (failed) throw failed.error
 }
 
 // Open tasks in every project (Today lists the ones it isn't already showing)
