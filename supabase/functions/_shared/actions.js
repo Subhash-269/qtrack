@@ -7,6 +7,7 @@
 import { TEST_DONE } from './today.js'
 import { getWeek, getWeekStart, weekOf, meetingMinutes, dayCapacity } from './week.js'
 import { TASK_STATUSES, TASK_STATUS_LABEL, LEGACY_TASK_STATUS, isTaskDone, normalizeTaskStatus } from './status.js'
+import { boxOf, moveTo, BOX_KEY, KEY_BOX } from './matrix.js'
 
 export const UNDO_WINDOW_MS = 10 * 60 * 1000
 export const WRITE_LIMIT_PER_HOUR = 60
@@ -785,5 +786,61 @@ export async function getMeeting(client, userId, { meeting_id }) {
       earlier: earlier.map(o => ({ meeting_id: o.id, date: o.meeting_date, notes: o.meeting_notes })),
       linked_notes: notes.map(n => ({ title: n.title, content: (n.content || '').slice(0, 2000) })),
     },
+  }
+}
+
+// ---------- priority matrix ----------
+// Importance = priority (high/critical). Urgency follows the due date until the user places the task
+// (urgent_override); overdue is always urgent. Tasks never placed with no priority or date are "unsorted".
+
+async function urgentDaysOf(client, userId) {
+  const { data } = await client.from('user_settings').select('urgent_days').eq('user_id', userId).maybeSingle()
+  return Number.isInteger(data?.urgent_days) ? data.urgent_days : 2
+}
+
+export async function getMatrix(client, userId, { scope = 'all', project, today }) {
+  const urgentDays = await urgentDaysOf(client, userId)
+  const list = await projects(client, userId)
+  const names = Object.fromEntries(list.map(p => [p.id, p.name]))
+  const only = project ? (await resolveProject(client, userId, project)).id : null
+  const weekEnd = addDay(today, 6)
+  const rows = many(await client.from('issues').select('id, title, project_id, status, priority, due_date, planned_for, estimated_pomodoros, urgent_override, matrix_sorted, snooze_until').eq('user_id', userId))
+    .filter(t => !isTaskDone(t.status) && names[t.project_id] && !(t.snooze_until && t.snooze_until > today))
+    .filter(t => (!only || t.project_id === only) && (scope === 'today' ? (t.planned_for === today || (t.due_date && t.due_date <= today)) : scope === 'week' ? ((t.planned_for && t.planned_for <= weekEnd) || (t.due_date && t.due_date <= weekEnd)) : true))
+  const out = { urgent_important: [], important: [], urgent: [], neither: [], unsorted: [] }
+  for (const t of rows) {
+    const b = boxOf(t, today, urgentDays)
+    out[b === 'tray' ? 'unsorted' : BOX_KEY[b]].push({ task_id: t.id, title: t.title, project: names[t.project_id], priority: t.priority, due_date: t.due_date, planned_for: t.planned_for, estimate: t.estimated_pomodoros ?? null })
+  }
+  const n = (k) => out[k].length
+  return {
+    summary: `Urgent & important ${n('urgent_important')}, important ${n('important')}, urgent ${n('urgent')}, neither ${n('neither')}, not sorted ${n('unsorted')} (urgent = due within ${urgentDays} days).`,
+    data: { urgent_days: urgentDays, today, ...out },
+  }
+}
+
+// moves: [{ task_id, box }] with box urgent_important | important | urgent | neither. plan_today plans the
+// tasks moved into urgent_important for today. One undo reverses all of it.
+export async function sortMatrix(client, userId, { moves = [], plan_today = false, today }) {
+  if (!moves.length) throw new UserError('Give at least one move: { task_id, box }.')
+  const undo = [], done = [], skipped = []
+  for (const m of moves) {
+    const box = KEY_BOX[m.box]
+    if (!box) throw new UserError(`"${m.box}" isn't a box. Use urgent_important, important, urgent or neither.`)
+    const t = one(await client.from('issues').select('*').eq('user_id', userId).eq('id', m.task_id).maybeSingle())
+    if (!t) throw new UserError(`No task with id ${m.task_id}. Use get_matrix or search_tasks.`)
+    const v = moveTo(t, box, today)
+    if (!v) { skipped.push(`"${t.title}" is overdue, so it stays urgent`); continue }
+    if (plan_today && box === 'ui') v.planned_for = today
+    const before = Object.fromEntries(Object.keys(v).map(k => [k, t[k] ?? null]))
+    one(await client.from('issues').update(v).eq('id', t.id).eq('user_id', userId))
+    undo.push({ op: 'update', table: 'issues', id: t.id, values: before })
+    done.push({ task_id: t.id, title: t.title, box: m.box, planned_today: !!v.planned_for })
+  }
+  const planned = done.filter(d => d.planned_today).length
+  return {
+    summary: `Sorted ${done.length} task${done.length === 1 ? '' : 's'}${planned ? `, planned ${planned} for today` : ''}.${skipped.length ? ' ' + skipped.join('; ') + '.' : ''}`,
+    data: { moved: done, skipped },
+    undo: undo.length ? undo : null,
   }
 }

@@ -10,6 +10,7 @@ import WeekView from "./views/WeekView";
 import MeetingPanel from "./components/MeetingPanel";
 import RoomView from "./views/RoomView";
 import JournalView from "./views/JournalView";
+import MatrixView from "./views/MatrixView";
 import useFocusRoom from "./useFocusRoom";
 import { afterWork, lastFocusEnd } from "./pomodoroCycle";
 import { unseenNews, markNewsSeen } from "./whatsNew";
@@ -134,6 +135,10 @@ export default function App({ session }) {
   const daySessionsRef = useRef([]); useEffect(() => { daySessionsRef.current = daySessions; }, [daySessions]);
   const [dailyGoal, setDailyGoalState] = useState(db.DEFAULT_DAILY_GOAL);
   const [weekStart, setWeekStartState] = useState(1); // 1 Monday, 0 Sunday (saved to the account)
+  const [tasksMode, setTasksModeState] = useState(() => { try { return localStorage.getItem("qtrack_tasks_mode") || "list"; } catch { return "list"; } }); // Tasks page: list or matrix
+  const setTasksMode = (m) => { setTasksModeState(m); try { localStorage.setItem("qtrack_tasks_mode", m); } catch { /* storage blocked */ } };
+  const [urgentDays, setUrgentDaysState] = useState(2);
+  const changeUrgentDays = async (n) => { const prev = urgentDays; setUrgentDaysState(n); try { await db.setUrgentDays(n); } catch (e) { setUrgentDaysState(prev); alert("Couldn't save: " + (e.message || e)); } };
   const [quoteSource, setQuoteSourceState] = useState("mixed"); // journal quotes: Stoics, Gita or both
   const changeQuoteSource = async (s) => { const prev = quoteSource; setQuoteSourceState(s); try { await db.setQuoteSource(s); } catch (e) { setQuoteSourceState(prev); alert("Couldn't save: " + (e.message || e)); } };
   const changeWeekStart = async (d) => { const prev = weekStart; setWeekStartState(d); try { await db.setWeekStart(d); } catch (e) { setWeekStartState(prev); alert("Couldn't save the week start: " + (e.message || e)); } };
@@ -325,7 +330,7 @@ export default function App({ session }) {
     if (Notification.permission === "default") Notification.requestPermission();
   };
 
-  useEffect(() => { if (!initRef.current) { initRef.current = true; loadProjects(); db.getDailyGoal().then(setDailyGoalState).catch(() => {}); db.getWeekStart().then(setWeekStartState).catch(() => {}); db.getQuoteSource().then(setQuoteSourceState).catch(() => {});
+  useEffect(() => { if (!initRef.current) { initRef.current = true; loadProjects(); db.getDailyGoal().then(setDailyGoalState).catch(() => {}); db.getWeekStart().then(setWeekStartState).catch(() => {}); db.getQuoteSource().then(setQuoteSourceState).catch(() => {}); db.getUrgentDays().then(setUrgentDaysState).catch(() => {});
     db.getNavPrefs().then(saved => {
       if (saved) { setNavPrefsState(normalizePrefs(saved)); return; }
       let legacy = {}; try { legacy = JSON.parse(localStorage.getItem("qtrack_hidden_tabs_v2") || "{}"); } catch { /* storage blocked */ }
@@ -470,7 +475,10 @@ export default function App({ session }) {
             <span style={{ fontSize: mobile ? 17 : 16, fontWeight: mobile ? 600 : 500 }}>{view === "log" ? "Focus log" : view === "assistant" ? "Assistant access" : view === "room" ? "Focus room" : view === "settings" ? "Settings" : nav.find(n => n.id === view)?.l || ""}</span>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            {(view === "issues" || view === "tests") && <Input value={searchQ} onChange={setSearchQ} placeholder="Search..." style={{ width: mobile ? 120 : 180, fontSize: 12 }} />}
+            {((view === "issues" && tasksMode === "list") || view === "tests") && <Input value={searchQ} onChange={setSearchQ} placeholder="Search..." style={{ width: mobile ? 120 : 180, fontSize: 12 }} />}
+            {view === "issues" && <span role="tablist" aria-label="Tasks view" style={{ display: "inline-flex", border: "1px solid var(--line)", borderRadius: 7, overflow: "hidden" }}>
+              {[["list", "List"], ["matrix", "Matrix"]].map(([m, l]) => <button key={m} role="tab" aria-selected={tasksMode === m} onClick={() => setTasksMode(m)} style={{ padding: "4px 11px", fontSize: 12, border: "none", background: tasksMode === m ? "var(--surface)" : "transparent", color: tasksMode === m ? "var(--text)" : "var(--muted)", fontWeight: tasksMode === m ? 600 : 400, cursor: "pointer", fontFamily: "inherit" }}>{l}</button>)}
+            </span>}
             {view === "issues" && <Btn primary onClick={() => setModal({ type: "issue" })}>+ Task</Btn>}
             {view === "tests" && <Btn primary onClick={() => setModal({ type: "test" })}>+ Test case</Btn>}
             {view === "files" && <Btn primary onClick={() => setModal({ type: "file" })}>+ File</Btn>}
@@ -497,13 +505,15 @@ export default function App({ session }) {
               <span style={{ color: "var(--muted)" }}>{fr.room ? "Back to room →" : "Create a room →"}</span>
             </button>
           )}
-          {view === "settings" && <SettingsView mobile={mobile} theme={theme} onTheme={changeTheme} weekStart={weekStart} onWeekStart={changeWeekStart} dailyGoal={dailyGoal} onDailyGoal={changeDailyGoal} quoteSource={quoteSource} onQuoteSource={changeQuoteSource}
+          {view === "settings" && <SettingsView mobile={mobile} theme={theme} onTheme={changeTheme} weekStart={weekStart} onWeekStart={changeWeekStart} dailyGoal={dailyGoal} onDailyGoal={changeDailyGoal} urgentDays={urgentDays} onUrgentDays={changeUrgentDays} quoteSource={quoteSource} onQuoteSource={changeQuoteSource}
             navPrefs={navPrefs} onNavPrefs={changeNavPrefs} projects={projects} onAssistant={() => setView("assistant")} onTutorial={() => setShowTutorial(true)} onSignOut={() => supabase.auth.signOut()} email={session.user.email} isDemo={isDemo} />}
           {view === "journal" && <JournalView mobile={mobile} quoteSource={quoteSource} />}
           {view === "room" && <RoomView fr={fr} mobile={mobile} projects={projects} tasks={issues.filter(i => !isTaskDone(i.status))} pendingCode={roomInvite} onClearPending={() => setRoomInvite(null)} onBeforeEnter={async () => { if (tmr.st !== "idle") { await savePartial(tmr); setTmr({ st: "idle", left: DUR.work, total: DUR.work, type: "work", done: 0, tType: null, tId: null, startedAt: null, pauseReason: null, pausedAt: null }); } }} />}
           {view === "focus" && <div style={{ marginBottom: 14 }}><FocusChart projects={projects} mobile={mobile} refreshKey={daySessions} /></div>}
           {view === "focus" && <FocusView daySessions={daySessions} dailyGoal={dailyGoal} onDailyGoal={changeDailyGoal} tmr={tmr} taskName={taskName} issues={issues} tests={testCases} start={startTmr} pause={pauseTmr} pauseWith={pauseWithReason} resume={resumeTmr} reset={resetTmr} focusOn={focusOn} tfm={tfm} tw={tw} queue={queue} projectId={activeProjectId} reload={reload} allSessions={allSessions} todaySessions={todaySessions} logManual={logManual} allNotes={notes} mobile={mobile} markDone={markDone} />}
-          {view === "issues" && <IssuesView takeOpenId={takeOpenOnMount} issues={fi} files={files} fm={fm} filterType={filterType} setFilterType={setFilterType} filterFile={filterFile} setFilterFile={setFilterFile} filterPriority={filterPriority} setFilterPriority={setFilterPriority} updS={updIS} del={delI} onAdd={() => setModal({ type: "issue" })} onEdit={i => setModal({ type: "issue", edit: i })} links={links} tests={testCases} ulnk={ulnk} openLink={id => setLinkModal({ issueId: id })} focusOn={focusOn} pomCount={pomCount} fmtDue={fmtDue} notes={notes} onViewNote={setViewingNoteId} queue={queue} addToQ={async (t, id) => { await db.addToQueue(activeProjectId, t, id, queue.length); await reload(); }} />}
+          {view === "issues" && tasksMode === "matrix" && <MatrixView key={`mx-${issues.length}`} projects={projects} activeProjectId={activeProjectId} urgentDays={urgentDays} mobile={mobile}
+            onOpenWeek={() => setView("week")} onQuickStart={(kind, item) => { if (item) quickStart(kind, item); setView("today"); }} onStart={startFromToday} onOpenItem={openItemInProject} onChanged={reload} />}
+          {view === "issues" && tasksMode === "list" && <IssuesView takeOpenId={takeOpenOnMount} issues={fi} files={files} fm={fm} filterType={filterType} setFilterType={setFilterType} filterFile={filterFile} setFilterFile={setFilterFile} filterPriority={filterPriority} setFilterPriority={setFilterPriority} updS={updIS} del={delI} onAdd={() => setModal({ type: "issue" })} onEdit={i => setModal({ type: "issue", edit: i })} links={links} tests={testCases} ulnk={ulnk} openLink={id => setLinkModal({ issueId: id })} focusOn={focusOn} pomCount={pomCount} fmtDue={fmtDue} notes={notes} onViewNote={setViewingNoteId} queue={queue} addToQ={async (t, id) => { await db.addToQueue(activeProjectId, t, id, queue.length); await reload(); }} />}
           {view === "tests" && <TestsView takeOpenId={takeOpenOnMount} tests={ft} files={files} fm={fm} filterFile={filterFile} setFilterFile={setFilterFile} exp={expandedTC} setExp={setExpandedTC} updS={updTS} del={delT} onAdd={() => setModal({ type: "test" })} onEdit={t => setModal({ type: "test", edit: t })} links={links} allIssues={issues} ulnk={ulnk} openLink={id => setLinkModal({ testId: id })} focusOn={focusOn} pomCount={pomCount} fmtDue={fmtDue} notes={notes} onViewNote={setViewingNoteId} queue={queue} addToQ={async (t, id) => { await db.addToQueue(activeProjectId, t, id, queue.length); await reload(); }} />}
           {view === "files" && <FilesView files={files} issues={issues} tests={testCases} del={delF} onAdd={() => setModal({ type: "file" })} onNav={(v, f) => { setView(v); setFilterFile(f); }} />}
           {view === "notes" && <NotesView notes={notes} issues={issues} files={files} testCases={testCases} projectId={activeProjectId} reload={reload} meetingTags={[...new Set(meetings.map(m => m.title))]} usedRepos={[...new Set([...issues, ...testCases].map(x => x.repo_name).filter(Boolean))]} allSessions={allSessions} onStudyStart={startStudy} tmr={tmr}  meetings={meetings} onOpenMeeting={setOpenMeetingId} />}

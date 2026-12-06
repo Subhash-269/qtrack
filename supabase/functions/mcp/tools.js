@@ -6,7 +6,7 @@ import { dayBounds, getToday, searchTasks, getFocusStats } from '../_shared/toda
 import {
   UserError, WRITE_LIMIT_PER_HOUR, getTimer, startFocus, pauseFocus, resumeFocus, stopFocus,
   addTask, addToQueue, captureNote, deleteTask, updateTask, logFocus, replanDay, breakDownTask, planWeek, weekSummary, undoCall, writesAllowed, writesInLastHour,
-  listProjects, setProjectArchived, listMeetings, addMeeting, updateMeeting, deleteMeeting, getNewsTopics, saveNews, getMeeting,
+  listProjects, setProjectArchived, listMeetings, addMeeting, updateMeeting, deleteMeeting, getNewsTopics, saveNews, getMeeting, getMatrix, sortMatrix,
 } from '../_shared/actions.js'
 
 const tzField = (z) => z.string().optional().describe('IANA timezone of the user, e.g. "America/New_York". Defaults to UTC. Decides what "today" means.')
@@ -280,6 +280,30 @@ export const TOOLS = {
       const d = new Date(start + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 6)
       return listMeetings(client, userId, { from: start, to: to || d.toISOString().slice(0, 10) })
     },
+  },
+
+  get_matrix: {
+    scope: 'read',
+    title: 'Priority matrix',
+    description: 'Open tasks in the Urgent / Important matrix: urgent_important, important (not urgent), urgent (not important), neither, and unsorted (never placed). Important = high or critical priority; urgent = due within the user’s urgent days, overdue, or placed there by the user. scope: all (default), today or week; or one project.',
+    input: (z) => ({
+      scope: z.enum(['all', 'today', 'week']).optional(),
+      project: z.string().optional().describe('Only this project (name or part of it)'),
+      timezone: tzField(z),
+    }),
+    run: ({ client, userId }, { scope, project, timezone }) => getMatrix(client, userId, { scope, project, today: dayBounds(timezone).date }),
+  },
+
+  sort_matrix: {
+    scope: 'write',
+    title: 'Sort into matrix',
+    description: 'Put tasks into matrix boxes (as the user would by dragging): important boxes set priority high, the others medium; urgency is saved on the task and its due date is not changed. Overdue tasks stay urgent. plan_today also plans the urgent_important ones for today. Show the user your suggested boxes and get a yes first. One undo reverses all of it.',
+    input: (z) => ({
+      moves: z.array(z.object({ task_id: z.string(), box: z.enum(['urgent_important', 'important', 'urgent', 'neither']) })).min(1).max(60),
+      plan_today: z.boolean().optional(),
+      timezone: tzField(z),
+    }),
+    run: ({ client, userId }, { moves, plan_today, timezone }) => sortMatrix(client, userId, { moves, plan_today, today: dayBounds(timezone).date }),
   },
 
   get_meeting: {
