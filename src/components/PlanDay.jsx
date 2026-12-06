@@ -5,6 +5,7 @@ import { useState } from "react";
 import { MorningFields, Quote } from "./JournalCards";
 import { useJournalEntry } from "../useJournal";
 import { hasMorning } from "../journal";
+import { boxOf } from "../../supabase/functions/_shared/matrix.js";
 
 const btn = (primary) => ({ padding: "6px 14px", borderRadius: 7, fontSize: 12.5, fontWeight: 500, background: primary ? "var(--title)" : "transparent", color: primary ? "var(--surface)" : "var(--soft)", border: primary ? "1px solid transparent" : "1px solid var(--dim)", cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" });
 
@@ -29,7 +30,7 @@ export default function PlanDay({ date, source, candidates, plannedCount, pname,
       <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: "var(--sub)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         {done ? (summary || entry.might_go_wrong) : mobile ? "2 minutes" : "2 minutes: what's in your control, then pick what's up next."}
       </span>
-      <button onClick={() => setOpen(true)} style={btn(!done)}>{done ? "Edit" : "Start"}</button>
+      <button onClick={() => { setPicked(Object.fromEntries(candidates.filter(c => c.kind !== "test" && boxOf(c, date) === "ui").map(c => [c.kind + c.id, true]))); setOpen(true); }} style={btn(!done)}>{done ? "Edit" : "Start"}</button>
     </div>
 
     {open && (
@@ -43,7 +44,7 @@ export default function PlanDay({ date, source, candidates, plannedCount, pname,
             <Quote date={date} source={source} when="morning" size={14} />
             <MorningFields entry={entry} update={update} onAddTask={onAddTask} existing={existingTitles} />
           </>) : (<>
-            <span style={{ fontSize: 12.5, color: "var(--sub)" }}>Tick what you'll work on today. {plannedCount} already planned.</span>
+            <span style={{ fontSize: 12.5, color: "var(--sub)" }}>Tick what you'll work on today. Urgent & important ones are ticked for you. {plannedCount} already planned.</span>
             {candidates.length === 0 && <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Nothing else waiting. You're set.</span>}
             <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
               {candidates.slice(0, 40).map(c => (

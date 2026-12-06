@@ -26,7 +26,7 @@ function Seg({ value, options, onChange, label }) {
   </div>;
 }
 
-export default function SettingsView({ mobile, theme, onTheme, weekStart, onWeekStart, dailyGoal, onDailyGoal, quoteSource, onQuoteSource, navPrefs, onNavPrefs, projects, onAssistant, onTutorial, onSignOut, email, isDemo }) {
+export default function SettingsView({ mobile, theme, onTheme, weekStart, onWeekStart, dailyGoal, onDailyGoal, urgentDays = 2, onUrgentDays, quoteSource, onQuoteSource, navPrefs, onNavPrefs, projects, onAssistant, onTutorial, onSignOut, email, isDemo }) {
   const [editing, setEditing] = useState(null); // project id whose overrides are open
   const prefs = normalizePrefs(navPrefs);
   const live = projects.filter(p => !p.archived_at);
@@ -56,6 +56,8 @@ export default function SettingsView({ mobile, theme, onTheme, weekStart, onWeek
         {section("planning", "Planning", <>
           <div style={row}><span style={{ flex: 1 }}>Week starts on</span>
             <Seg label="Week starts on" value={weekStart} onChange={onWeekStart} options={[{ value: 1, label: "Monday" }, { value: 0, label: "Sunday" }]} /></div>
+          {onUrgentDays && <div style={row}><span style={{ flex: 1 }}>Urgent means due within<span style={hint}>Used by the matrix (Tasks → Matrix) and Claude</span></span>
+            <Seg label="Urgent means due within" value={urgentDays} onChange={onUrgentDays} options={[{ value: 1, label: "1 day" }, { value: 2, label: "2 days" }, { value: 3, label: "3 days" }, { value: 7, label: "a week" }]} /></div>}
           <div style={{ ...row, ...last }}><span style={{ flex: 1 }}>Daily goal<span style={hint}>Pomodoros of focus a day. Meetings take their share in Week and Today.</span></span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
               <button aria-label="Lower daily goal" onClick={() => onDailyGoal(Math.max(1, dailyGoal - 1))} style={{ ...btn, padding: "3px 9px" }}>−</button>

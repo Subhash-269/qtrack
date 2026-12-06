@@ -187,6 +187,7 @@ export async function updateIssue(id, updates) {
   if (updates.meeting_tag !== undefined) { fields.meeting_tag = updates.meeting_tag || null; fields.meeting_series_id = await seriesIdForTag(updates.meeting_tag); }
   if (updates.scratch_notes !== undefined) fields.scratch_notes = updates.scratch_notes;
   if (updates.scratch_checklist !== undefined) fields.scratch_checklist = updates.scratch_checklist;
+  for (const k of ['urgent_override', 'matrix_sorted', 'snooze_until']) if (updates[k] !== undefined) fields[k] = updates[k];
   if (Object.keys(fields).length === 0) return;
   const { error } = await supabase.from('issues').update(fields).eq('id', id)
   if (error) throw error
@@ -1084,7 +1085,7 @@ export async function setUpNextOrder(rows, queue) {
 // Open tasks in every project (Today lists the ones it isn't already showing)
 export async function getOpenTasks() {
   const user_id = await uid()
-  const { data, error } = await supabase.from('issues').select('id, title, project_id, status, type, priority, due_date, planned_for').eq('user_id', user_id).limit(1000)
+  const { data, error } = await supabase.from('issues').select('id, title, project_id, status, type, priority, due_date, planned_for, estimated_pomodoros, urgent_override, matrix_sorted, snooze_until, created_at').eq('user_id', user_id).limit(1000)
   if (error) throw error
   return (data || []).filter(t => !isTaskDone(t.status)).map(t => ({ ...t, kind: 'issue' }))
 }
@@ -1145,4 +1146,17 @@ export async function ensureInbox() {
   const found = (data || []).find(p => !p.archived_at && p.name.trim().toLowerCase() === 'inbox')
   if (found) return found
   return createProject('Inbox')
+}
+
+// Matrix: how many days ahead counts as urgent (Settings > Planning)
+export async function getUrgentDays() {
+  const user_id = await uid()
+  const { data, error } = await supabase.from('user_settings').select('urgent_days').eq('user_id', user_id).maybeSingle()
+  if (error) return 2
+  return Number.isInteger(data?.urgent_days) ? data.urgent_days : 2
+}
+export async function setUrgentDays(days) {
+  const user_id = await uid()
+  const { error } = await supabase.from('user_settings').upsert({ user_id, urgent_days: days, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+  if (error) throw error
 }

@@ -506,3 +506,22 @@ describe('meeting series', () => {
     expect((await call('get_meeting', { meeting_id: a.data.meeting_id })).data.title).toBe('TA sync')
   })
 })
+
+describe('priority matrix tools', () => {
+  beforeEach(allowWrites)
+  it('reads the matrix and sorts tasks into it with one undo', async () => {
+    const before = await call('get_matrix', {})
+    const all = ['urgent_important', 'important', 'urgent', 'neither', 'unsorted'].flatMap(k => before.data[k])
+    const pick = all.find(t => !(t.due_date && t.due_date < before.data.today))
+    const box = before.data.neither.some(t => t.task_id === pick.task_id) ? 'important' : 'neither'
+    const r = await call('sort_matrix', { moves: [{ task_id: pick.task_id, box }] })
+    expect(r.summary).toMatch(/^Sorted 1 task/)
+    const after = await call('get_matrix', {})
+    expect(after.data[box].map(t => t.task_id)).toContain(pick.task_id)
+    expect(after.data[box].find(t => t.task_id === pick.task_id).due_date).toBe(pick.due_date)
+    await call('undo', { undo_id: r.data.undo_id })
+    const back = await call('get_matrix', {})
+    expect(back.data[box].map(t => t.task_id)).not.toContain(pick.task_id)
+    await expect(call('sort_matrix', { moves: [{ task_id: pick.task_id, box: 'later' }] })).rejects.toThrow()
+  })
+})
