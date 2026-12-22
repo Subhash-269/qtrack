@@ -277,9 +277,9 @@ export async function stopFocus(client, userId, { mark_done }, now = Date.now())
 
 // ---------- tasks, queue, notes ----------
 
-async function insertTask(client, userId, { project_id, title, type = 'todo', priority = 'medium', due_date = null, planned_for = null }) {
+async function insertTask(client, userId, { project_id, title, type = 'todo', priority = 'medium', due_date = null, planned_for = null, description = '' }) {
   return one(await client.from('issues').insert({
-    user_id: userId, project_id, file_id: null, title, type, priority, description: '',
+    user_id: userId, project_id, file_id: null, title, type, priority, description: description || '',
     estimated_pomodoros: 1, due_date: due_date || null, repo_name: '', branch_name: '', meeting_tag: null, source: 'assistant',
     ...(planned_for ? { planned_for } : {}),
   }).select().single())
@@ -294,10 +294,10 @@ async function queueItem(client, userId, item) {
   return { op: 'delete', table: 'task_queue', id: q.id }
 }
 
-export async function addTask(client, userId, { title, project, type, priority, due_date, planned_for, queue, meeting_id }) {
+export async function addTask(client, userId, { title, project, type, priority, due_date, planned_for, queue, meeting_id, description }) {
   const meeting = meeting_id ? await meetingById(client, userId, meeting_id) : null
   const p = meeting && !project ? (await projects(client, userId, { includeArchived: true })).find(x => x.id === meeting.project_id) || await inboxProject(client, userId) : project ? await resolveProject(client, userId, project) : await inboxProject(client, userId)
-  let t = await insertTask(client, userId, { project_id: p.id, title: title.trim(), type, priority, due_date, planned_for })
+  let t = await insertTask(client, userId, { project_id: p.id, title: title.trim(), type, priority, due_date, planned_for, description })
   if (meeting) {
     const sid = meeting.series_id || (await ensureSeries(client, userId, meeting.project_id, meeting.title)).id
     if (!meeting.series_id) one(await client.from('meetings').update({ series_id: sid }).eq('id', meeting.id).eq('user_id', userId))
@@ -393,7 +393,7 @@ export async function logFocus(client, userId, { task_id, pomodoros = 1, minutes
 // wont_fix, ...) are still accepted. Moving to done/skipped stamps resolved_at (the app's reports
 // use it); going back to todo/in_progress clears it.
 
-export async function updateTask(client, userId, { task_id, status, priority, due_date, planned_for, title, type }, now = Date.now()) {
+export async function updateTask(client, userId, { task_id, status, priority, due_date, planned_for, title, type, description, project }, now = Date.now()) {
   const task = one(await client.from('issues').select('*').eq('user_id', userId).eq('id', task_id).maybeSingle())
   if (!task) throw new UserError(`No task with id ${task_id}. Use search_tasks to find its id.`)
 
@@ -413,8 +413,16 @@ export async function updateTask(client, userId, { task_id, status, priority, du
   if (planned_for !== undefined && (planned_for || null) !== (task.planned_for || null)) values.planned_for = planned_for || null
   if (title !== undefined && title.trim() && title.trim() !== task.title) values.title = title.trim()
   if (type !== undefined && type !== task.type) values.type = type
+  if (description !== undefined && (description || '') !== (task.description || '')) values.description = description || ''
+  // Moving to another project takes the task's focus history, notes and queue entry with it
+  let moveUndo = [], movedTo = null
+  if (project !== undefined && project !== null && project !== '') {
+    const p = await resolveProject(client, userId, project)
+    if (p.id !== task.project_id) { moveUndo = await moveTaskToProject(client, userId, task, p); movedTo = p.name }
+  }
 
   const fields = Object.keys(values).filter(k => k !== 'resolved_at')
+  if (!fields.length && movedTo) return { summary: `Moved "${task.title}" to ${movedTo}, with its focus history and notes.`, data: { task_id: task.id, title: task.title, project: movedTo, changed: ['project'] }, undo: moveUndo }
   if (!fields.length) return { summary: `"${task.title}" already looks like that; nothing changed.`, data: { task_id: task.id, title: task.title, changed: [] }, undo: null }
 
   const after = one(await client.from('issues').update(values).eq('id', task.id).eq('user_id', userId).select().single())
@@ -423,11 +431,12 @@ export async function updateTask(client, userId, { task_id, status, priority, du
     : k === 'due_date' ? (after.due_date ? `due ${after.due_date}` : 'no due date')
     : k === 'planned_for' ? (after.planned_for ? `planned for ${after.planned_for}` : 'not planned')
     : k === 'title' ? `renamed from "${task.title}"`
+    : k === 'description' ? (after.description ? 'description updated' : 'description cleared')
     : `${k} ${after[k]}`
   return {
-    summary: `"${after.title}": ${fields.map(label).join(', ')}.`,
-    data: { task_id: after.id, title: after.title, status: after.status, done: isTaskDone(after.status), priority: after.priority, due_date: after.due_date, type: after.type, changed: fields },
-    undo: [{ op: 'update', table: 'issues', id: task.id, values: before }],
+    summary: `"${after.title}": ${fields.map(label).join(', ')}${movedTo ? `, moved to ${movedTo}` : ''}.`,
+    data: { task_id: after.id, title: after.title, status: after.status, done: isTaskDone(after.status), priority: after.priority, due_date: after.due_date, type: after.type, ...(movedTo ? { project: movedTo } : {}), changed: movedTo ? [...fields, 'project'] : fields },
+    undo: [{ op: 'update', table: 'issues', id: task.id, values: before }, ...moveUndo],
   }
 }
 
@@ -842,5 +851,85 @@ export async function sortMatrix(client, userId, { moves = [], plan_today = fals
     summary: `Sorted ${done.length} task${done.length === 1 ? '' : 's'}${planned ? `, planned ${planned} for today` : ''}.${skipped.length ? ' ' + skipped.join('; ') + '.' : ''}`,
     data: { moved: done, skipped },
     undo: undo.length ? undo : null,
+  }
+}
+
+// ---------- move, merge, details ----------
+// Moving a task to another project takes its history with it: focus sessions, linked notes and its
+// Up next entry follow. Its file belongs to the old project, so it's cleared.
+export async function moveTaskToProject(client, userId, task, toProject) {
+  if (task.project_id === toProject.id) return []
+  const undo = []
+  const sessions = many(await client.from('focus_sessions').select('id, project_id').eq('user_id', userId).eq('issue_id', task.id))
+  const notes = many(await client.from('notes').select('id, project_id').eq('user_id', userId).eq('linked_issue_id', task.id))
+  const queued = many(await client.from('task_queue').select('id, project_id').eq('user_id', userId).eq('item_id', task.id))
+  one(await client.from('issues').update({ project_id: toProject.id, file_id: null }).eq('id', task.id).eq('user_id', userId))
+  undo.push({ op: 'update', table: 'issues', id: task.id, values: { project_id: task.project_id, file_id: task.file_id ?? null } })
+  for (const [table, rows] of [['focus_sessions', sessions], ['notes', notes], ['task_queue', queued]]) {
+    if (!rows.length) continue
+    one(await client.from(table).update({ project_id: toProject.id }).in('id', rows.map(r => r.id)).eq('user_id', userId))
+    undo.push({ op: 'relink', table, ids: rows.map(r => r.id), values: { project_id: task.project_id } })
+  }
+  return undo
+}
+
+// One task with everything about it, by id
+export async function getTask(client, userId, { task_id }) {
+  const t = one(await client.from('issues').select('*').eq('user_id', userId).eq('id', task_id).maybeSingle())
+  if (!t) throw new UserError(`No task with id ${task_id}. Use search_tasks to find it.`)
+  const names = Object.fromEntries((await projects(client, userId, { includeArchived: true })).map(p => [p.id, p.name]))
+  const series = t.meeting_series_id ? one(await client.from('meeting_series').select('title').eq('id', t.meeting_series_id).maybeSingle()) : null
+  const focus = many(await client.from('focus_sessions').select('duration_seconds, subtype').eq('user_id', userId).eq('issue_id', t.id)).filter(s => !['waiting', 'interrupted', 'meeting'].includes(s.subtype))
+  const steps = (() => { try { return Array.isArray(t.scratch_checklist) ? t.scratch_checklist : JSON.parse(t.scratch_checklist || '[]') } catch { return [] } })()
+  return {
+    summary: `"${t.title}" in ${names[t.project_id] || 'a project'}: ${normalizeTaskStatus(t.status)}, ${steps.length} step${steps.length === 1 ? '' : 's'}, ${Math.round(focus.reduce((a, s) => a + s.duration_seconds, 0) / 60)} min focused.`,
+    data: {
+      task_id: t.id, title: t.title, description: t.description || '', project: names[t.project_id] || null, status: normalizeTaskStatus(t.status), type: t.type, priority: t.priority,
+      due_date: t.due_date, planned_for: t.planned_for ?? null, estimate: t.estimated_pomodoros ?? null, steps: steps.map(s => ({ text: s.text, done: !!s.done })),
+      focus_minutes: Math.round(focus.reduce((a, s) => a + s.duration_seconds, 0) / 60), meeting: series?.title || null, created_at: t.created_at,
+    },
+  }
+}
+
+// Merge one task into another: its focus time, notes, steps and description move to the target,
+// and it is closed as Skipped with a "Merged into" line. One undo reverses all of it.
+export async function mergeTasks(client, userId, { from_task_id, into_task_id }, now = Date.now()) {
+  if (from_task_id === into_task_id) throw new UserError('Pick two different tasks.')
+  const get = async (id) => { const t = one(await client.from('issues').select('*').eq('user_id', userId).eq('id', id).maybeSingle()); if (!t) throw new UserError(`No task with id ${id}.`); return t }
+  const from = await get(from_task_id), into = await get(into_task_id)
+  const undo = []
+  const sessions = many(await client.from('focus_sessions').select('id, project_id').eq('user_id', userId).eq('issue_id', from.id))
+  if (sessions.length) {
+    one(await client.from('focus_sessions').update({ issue_id: into.id, project_id: into.project_id }).in('id', sessions.map(s => s.id)).eq('user_id', userId))
+    for (const s of sessions) undo.push({ op: 'update', table: 'focus_sessions', id: s.id, values: { issue_id: from.id, project_id: s.project_id } })
+  }
+  const notes = many(await client.from('notes').select('id').eq('user_id', userId).eq('linked_issue_id', from.id))
+  if (notes.length) {
+    one(await client.from('notes').update({ linked_issue_id: into.id }).in('id', notes.map(n => n.id)).eq('user_id', userId))
+    undo.push({ op: 'relink', table: 'notes', ids: notes.map(n => n.id), values: { linked_issue_id: from.id } })
+  }
+  const list = (v) => { try { return Array.isArray(v) ? v : JSON.parse(v || '[]') } catch { return [] } }
+  const intoSteps = list(into.scratch_checklist), fromSteps = list(from.scratch_checklist).filter(s => !intoSteps.some(x => x.text === s.text))
+  const intoVals = {}
+  if (fromSteps.length) intoVals.scratch_checklist = [...intoSteps, ...fromSteps]
+  if ((from.description || '').trim()) intoVals.description = [(into.description || '').trim(), `From “${from.title}”:\n${from.description.trim()}`].filter(Boolean).join('\n\n')
+  if (!into.meeting_series_id && from.meeting_series_id) intoVals.meeting_series_id = from.meeting_series_id
+  if ((from.estimated_pomodoros || 0) > 0) intoVals.estimated_pomodoros = (into.estimated_pomodoros || 0) + from.estimated_pomodoros
+  if (Object.keys(intoVals).length) {
+    one(await client.from('issues').update(intoVals).eq('id', into.id).eq('user_id', userId))
+    undo.push({ op: 'update', table: 'issues', id: into.id, values: pick(into, Object.keys(intoVals)) })
+  }
+  const queued = many(await client.from('task_queue').select('*').eq('user_id', userId).eq('item_id', from.id))
+  if (queued.length) {
+    one(await client.from('task_queue').delete().in('id', queued.map(q => q.id)).eq('user_id', userId))
+    undo.push({ op: 'insert', table: 'task_queue', rows: queued.map(q => { const r = { ...q }; delete r.user_id; return r }) })
+  }
+  const fromVals = { status: 'skipped', resolved_at: iso(now), description: [(from.description || '').trim(), `Merged into “${into.title}”.`].filter(Boolean).join('\n\n') }
+  one(await client.from('issues').update(fromVals).eq('id', from.id).eq('user_id', userId))
+  undo.push({ op: 'update', table: 'issues', id: from.id, values: pick(from, Object.keys(fromVals)) })
+  return {
+    summary: `Merged “${from.title}” into “${into.title}”: ${sessions.length} focus session${sessions.length === 1 ? '' : 's'}, ${notes.length} note${notes.length === 1 ? '' : 's'} and ${fromSteps.length} step${fromSteps.length === 1 ? '' : 's'} moved; “${from.title}” is closed as Skipped.`,
+    data: { from_task_id: from.id, into_task_id: into.id, sessions_moved: sessions.length, notes_moved: notes.length, steps_added: fromSteps.length },
+    undo,
   }
 }

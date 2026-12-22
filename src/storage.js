@@ -4,7 +4,7 @@ import { supabase } from './supabaseClient'
 import { getToday } from '../supabase/functions/_shared/today.js'
 import { isTaskDone } from '../supabase/functions/_shared/status.js'
 import { getWeek } from '../supabase/functions/_shared/week.js'
-import { undoCall, ensureSeries, getMeeting, updateMeeting as updateMeetingAction } from '../supabase/functions/_shared/actions.js'
+import { undoCall, ensureSeries, getMeeting, updateMeeting as updateMeetingAction, moveTaskToProject, mergeTasks, applyUndo } from '../supabase/functions/_shared/actions.js'
 
 const uid = async () => {
   const { data: { user } } = await supabase.auth.getUser()
@@ -1159,4 +1159,19 @@ export async function setUrgentDays(days) {
   const user_id = await uid()
   const { error } = await supabase.from('user_settings').upsert({ user_id, urgent_days: days, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
   if (error) throw error
+}
+
+// Move a task to another project (its focus history, notes and Up next spot follow). Returns undo steps.
+export async function moveTask(taskId, projectId) {
+  const user_id = await uid()
+  const { data: task, error } = await supabase.from('issues').select('*').eq('id', taskId).single()
+  if (error) throw error
+  return moveTaskToProject(supabase, user_id, task, { id: projectId })
+}
+// Merge one task into another (same as the MCP merge_tasks). Returns { summary, undo }.
+export async function mergeTask(fromId, intoId) {
+  return mergeTasks(supabase, await uid(), { from_task_id: fromId, into_task_id: intoId })
+}
+export async function undoSteps(ops) {
+  return applyUndo(supabase, await uid(), ops)
 }

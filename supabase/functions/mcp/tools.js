@@ -6,7 +6,7 @@ import { dayBounds, getToday, searchTasks, getFocusStats } from '../_shared/toda
 import {
   UserError, WRITE_LIMIT_PER_HOUR, getTimer, startFocus, pauseFocus, resumeFocus, stopFocus,
   addTask, addToQueue, captureNote, deleteTask, updateTask, logFocus, replanDay, breakDownTask, planWeek, weekSummary, undoCall, writesAllowed, writesInLastHour,
-  listProjects, setProjectArchived, listMeetings, addMeeting, updateMeeting, deleteMeeting, getNewsTopics, saveNews, getMeeting, getMatrix, sortMatrix,
+  listProjects, setProjectArchived, listMeetings, addMeeting, updateMeeting, deleteMeeting, getNewsTopics, saveNews, getMeeting, getMatrix, sortMatrix, getTask, mergeTasks,
 } from '../_shared/actions.js'
 
 const tzField = (z) => z.string().optional().describe('IANA timezone of the user, e.g. "America/New_York". Defaults to UTC. Decides what "today" means.')
@@ -162,6 +162,7 @@ export const TOOLS = {
       due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('YYYY-MM-DD, the deadline'),
       planned_for: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe('YYYY-MM-DD, the day to work on it'),
       queue: z.boolean().optional().describe('Also add it to the queue'),
+      description: z.string().max(8000).optional().describe('Details under the title. Keep the title short and put context here'),
       meeting_id: z.string().optional().describe('Make it an action item of this meeting (from list_meetings or get_today); it then shows on the meeting page'),
     }),
     run: ({ client, userId }, args) => addTask(client, userId, args),
@@ -190,7 +191,7 @@ export const TOOLS = {
   update_task: {
     scope: 'write',
     title: 'Update task',
-    description: 'Change the status, priority, due date, title or type of a task, by task_id from search_tasks or get_today (use include_done to find finished ones). Statuses: "todo", "in_progress", "done", "skipped" (closed without doing it). Moving back to "todo" reopens it. Pass due_date null to clear it. Only the fields you pass change. Undo puts the old values back.',
+    description: 'Change the status, priority, due date, title, type, description or project of a task, by task_id from search_tasks or get_today (use include_done to find finished ones). Statuses: "todo", "in_progress", "done", "skipped" (closed without doing it). Moving back to "todo" reopens it. Pass due_date null to clear it. Only the fields you pass change. Undo puts the old values back.',
     input: (z) => ({
       task_id: z.string().describe('Id of the task'),
       status: z.enum(['todo', 'in_progress', 'done', 'skipped', 'open', 'fixed', 'verified', 'wont_fix']).optional().describe('"todo", "in_progress", "done" or "skipped". Old words (open, fixed, verified, wont_fix) still work'),
@@ -199,6 +200,8 @@ export const TOOLS = {
       planned_for: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional().describe('YYYY-MM-DD day to work on it, or null to unplan'),
       title: z.string().min(1).max(200).optional().describe('New title'),
       type: z.enum(['todo', 'bug']).optional(),
+      description: z.string().max(8000).optional().describe('Replace the description; empty string clears it'),
+      project: z.string().optional().describe('Move the task to this project (name or part of it). Its focus history, notes and Up next spot move with it; its file is cleared'),
     }),
     run: ({ client, userId }, args) => updateTask(client, userId, args),
   },
@@ -280,6 +283,22 @@ export const TOOLS = {
       const d = new Date(start + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 6)
       return listMeetings(client, userId, { from: start, to: to || d.toISOString().slice(0, 10) })
     },
+  },
+
+  get_task: {
+    scope: 'read',
+    title: 'Task details',
+    description: 'One task by task_id: title, description, project, status, priority, due and planned dates, estimate, checklist steps, minutes focused and its meeting. Use it before editing a task or to answer questions about it.',
+    input: (z) => ({ task_id: z.string() }),
+    run: ({ client, userId }, args) => getTask(client, userId, args),
+  },
+
+  merge_tasks: {
+    scope: 'write',
+    title: 'Merge tasks',
+    description: 'Merge a duplicate task into another: its focus time, linked notes, checklist steps, estimate and description move to the target, and it is closed as Skipped with a "Merged into" line. Confirm both tasks with the user first. One undo reverses all of it.',
+    input: (z) => ({ from_task_id: z.string().describe('The task to fold in and close'), into_task_id: z.string().describe('The task that keeps everything') }),
+    run: ({ client, userId }, args) => mergeTasks(client, userId, args),
   },
 
   get_matrix: {

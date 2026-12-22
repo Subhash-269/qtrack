@@ -79,7 +79,9 @@ export function ProjectList({ projects, activeProjectId, onSelect, onRename, onR
           </button>
           {hover === p.id || open || big
             ? <button aria-label={`Options for ${p.name}`} onClick={() => { setMenuFor(open ? null : p.id); setColorFor(null); }} style={{ border: "none", background: open ? C.dim : "transparent", color: open ? C.text : C.sub, cursor: "pointer", fontSize: 13, padding: "0 5px", borderRadius: 4, lineHeight: "18px" }}>⋯</button>
-            : <span style={{ fontSize: 10, color: C.muted, whiteSpace: "nowrap" }}>{cur ? "✓" : counts[p.id] ? `${counts[p.id]} open` : ""}</span>}
+            : (p.name.trim().toLowerCase() === "inbox" && counts[p.id] && !cur
+              ? <span title="Tasks waiting to be sorted into a project" style={{ fontSize: 10, fontWeight: 600, color: "var(--surface)", background: "var(--amber)", borderRadius: 999, padding: "0 6px", whiteSpace: "nowrap" }}>{counts[p.id]}</span>
+              : <span style={{ fontSize: 10, color: C.muted, whiteSpace: "nowrap" }}>{cur ? "✓" : counts[p.id] ? `${counts[p.id]} open` : ""}</span>)}
         </div>
         {open && (
           <div style={{ margin: "2px 0 6px 18px", background: C.menu, border: `1px solid ${C.dim}`, borderRadius: 9, padding: 5, fontStyle: "normal" }}>
