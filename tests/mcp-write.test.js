@@ -525,3 +525,33 @@ describe('priority matrix tools', () => {
     await expect(call('sort_matrix', { moves: [{ task_id: pick.task_id, box: 'later' }] })).rejects.toThrow()
   })
 })
+
+describe('move, merge and task details', () => {
+  beforeEach(allowWrites)
+  it('moves a task to another project with its focus history, and undo brings it back', async () => {
+    const projs = (await call('list_projects', {})).data.projects
+    const utc = await issueByTitle(UTC_BUG)
+    const to = projs.find(p => p.id !== utc.project_id)
+    const r = await call('update_task', { task_id: utc.id, project: to.name, description: 'Show times in the city zone' })
+    expect(r.summary).toMatch(new RegExp(`moved to ${to.name}`))
+    const sessions = (await rows('focus_sessions')).filter(s => s.issue_id === utc.id)
+    expect(sessions.every(s => s.project_id === to.id)).toBe(true)
+    const d = await call('get_task', { task_id: utc.id })
+    expect(d.data).toMatchObject({ project: to.name, description: 'Show times in the city zone' })
+    await call('undo', { undo_id: r.data.undo_id })
+    expect((await issueByTitle(UTC_BUG)).project_id).toBe(utc.project_id)
+  })
+  it('merges one task into another and closes it as skipped', async () => {
+    const a = await call('add_task', { title: 'Write intro (dup)', description: 'first draft notes' })
+    const b = await call('add_task', { title: 'Write intro' })
+    await call('log_focus', { task_id: a.data.task_id, pomodoros: 1 })
+    const m = await call('merge_tasks', { from_task_id: a.data.task_id, into_task_id: b.data.task_id })
+    expect(m.summary).toMatch(/1 focus session/)
+    expect((await rows('focus_sessions')).filter(s => s.issue_id === b.data.task_id)).toHaveLength(1)
+    const from = (await rows('issues')).find(i => i.id === a.data.task_id)
+    expect(from.status).toBe('skipped')
+    expect((await call('get_task', { task_id: b.data.task_id })).data.description).toMatch(/first draft notes/)
+    await call('undo', { undo_id: m.data.undo_id })
+    expect((await rows('issues')).find(i => i.id === a.data.task_id).status).toBe('todo')
+  })
+})

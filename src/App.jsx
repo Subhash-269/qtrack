@@ -510,7 +510,7 @@ export default function App({ session }) {
             </div>
           )}
           {view === "week" && <WeekView onOpenMeeting={setOpenMeetingId} projects={projects} activeProjectId={activeProjectId} dailyGoal={dailyGoal} weekStart={weekStart} mobile={mobile} onStart={startFromToday} onOpenItem={openItemInProject} onReload={reload} refreshOn={[issues, testCases, tmr.st]} />}
-          {view === "today" && <TodayView projects={projects} activeProjectId={activeProjectId} tmr={tmr} taskName={taskName} onStart={startFromToday} onPause={pauseTmr} onResume={resumeTmr} onDone={markDone} onOpenFocus={() => setView("focus")} onFocusMeeting={focusMeetingFromToday} onAddScribble={async (text) => { await db.createNote(activeProjectId, { content: text, category: "scratch" }); await reload(); }} onOpenItem={openItemInProject} onReload={reload} onQuickStart={quickStart} onKeepGoing={keepGoing} onQuickStop={quickStop} onProjectAdded={(p) => setProjects(ps => [...ps, p])} onOpenJournal={() => setView("journal")} onOpenMeeting={setOpenMeetingId} quoteSource={quoteSource} showJournal={shown("journal")} dailyGoal={dailyGoal}
+          {view === "today" && <TodayView projects={projects} activeProjectId={activeProjectId} tmr={tmr} taskName={taskName} onStart={startFromToday} onPause={pauseTmr} onResume={resumeTmr} onDone={markDone} onOpenFocus={() => setView("focus")} onFocusMeeting={focusMeetingFromToday} onAddScribble={async (text) => { await db.createNote(activeProjectId, { content: text, category: "scratch" }); await reload(); }} onOpenItem={openItemInProject} onReload={reload} onQuickStart={quickStart} onKeepGoing={keepGoing} onQuickStop={quickStop} onProjectAdded={(p) => setProjects(ps => [...ps, p])} onOpenJournal={() => setView("journal")} onOpenMeeting={setOpenMeetingId} onOpenInbox={(id) => { setActiveProjectId(id); setTasksMode("list"); setView("issues"); }} quoteSource={quoteSource} showJournal={shown("journal")} dailyGoal={dailyGoal}
             focusToday={(() => { const f = daySessions.filter(x => x.session_type === "work" && !["waiting", "interrupted", "meeting"].includes(x.subtype)); return { seconds: f.reduce((a, x) => a + (x.duration_seconds || 0), 0) + liveElapsed, pomodoros: f.filter(x => x.duration_seconds >= 20 * 60).length }; })()}
             roomNow={fr.room ? { name: fr.room.name, left: fr.clock.left, total: fr.clock.total, phase: fr.room.phase, running: fr.clock.running, task: fr.me.task?.title } : null} onOpenRoom={() => setView("room")} mobile={mobile} refreshOn={[projects, issues, testCases, queue, notes, meetings, tmr.st, tmr.tId]} />}
           {view === "dashboard" && !isWorkshop && <Dashboard stats={stats} issues={issues} tests={testCases} files={files} fm={fm} onNav={(v, f) => { setView(v); if (f) setFilterFile(f); }} tfm={tfm} tw={tw} focusWork={focusWork} allSessions={allSessions} notes={notes} todaySessions={todaySessions} projectId={activeProjectId} />}
@@ -615,7 +615,7 @@ export default function App({ session }) {
         onCancel={() => setDeletingProject(null)}
         onArchive={async () => { const p = deletingProject; setDeletingProject(null); await archiveProject(p.id, true); }}
         onConfirm={() => confirmDeleteProject(deletingProject.id)} />}
-      {modal && <Modal modal={modal} files={files} onClose={() => setModal(null)} addProject={addProject} addFile={addFile} addIssue={addIssue} addTest={addTest} editIssue={editIssue} editTest={editTest} usedRepos={[...new Set([...issues, ...testCases].map(x => x.repo_name).filter(Boolean))]} usedBranches={[...new Set([...issues, ...testCases].map(x => x.branch_name).filter(Boolean))]} meetingTags={[...new Set(meetings.map(m => m.title))]} />}
+      {modal && <Modal modal={modal} files={files} onClose={() => setModal(null)} addProject={addProject} addFile={addFile} addIssue={addIssue} addTest={addTest} editIssue={editIssue} editTest={editTest} usedRepos={[...new Set([...issues, ...testCases].map(x => x.repo_name).filter(Boolean))]} usedBranches={[...new Set([...issues, ...testCases].map(x => x.branch_name).filter(Boolean))]} meetingTags={[...new Set(meetings.map(m => m.title))]}  projects={projects} onMoved={reload}/>}
       {linkModal && <LinkModal lm={linkModal} issues={issues} tests={testCases} links={links} lnk={lnk} onClose={() => setLinkModal(null)} />}
       {viewingNoteId && (() => { const n = notes.find(x => x.id === viewingNoteId); if (!n) return null; const cc = NOTE_CAT_COLORS[n.category] || NOTE_CAT_COLORS.scratch; const li = issues.find(i => i.id === n.linked_issue_id); const lt = testCases.find(t => t.id === n.linked_test_id); const lf = files.find(f => f.id === n.linked_file_id); return (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 110 }} onClick={() => setViewingNoteId(null)}>
@@ -3888,10 +3888,11 @@ function BoardView({ columns, cards, projectId, reload, issues, files, addIssue 
   </div>);
 }
 
-function Modal({ modal, files, onClose, addProject, addFile, addIssue, addTest, editIssue, editTest, usedRepos, usedBranches, meetingTags }) {
+function Modal({ modal, files, onClose, addProject, addFile, addIssue, addTest, editIssue, editTest, usedRepos, usedBranches, meetingTags, projects = [], onMoved }) {
   const e = modal.edit;
   const isEdit = !!e;
   const [n, setN] = useState(e?.title || ""); const [cat, setCat] = useState("other"); const [fid, setFid] = useState(e ? (e.file_id || "") : (files[0]?.id || "")); const [ty, setTy] = useState(e?.type || "bug"); const [pr, setPr] = useState(e?.priority || "high"); const [desc, setDesc] = useState(e?.description || ""); const [pre, setPre] = useState(e?.precondition || ""); const [steps, setSteps] = useState(e?.steps?.length ? e.steps : [{ step: "", expected: "" }]); const [saving, setSaving] = useState(false);
+  const [projSel, setProjSel] = useState(e?.project_id || ""); // Edit task: move to another project
   const [ep, setEp] = useState(e?.estimated_pomodoros || 0); const [dd, setDd] = useState(e?.due_date || "");
   const [rn, setRn] = useState(e?.repo_name || ""); const [bn, setBn] = useState(e?.branch_name || "");
   const [mtag, setMtag] = useState(() => { if (e?.meeting_tag) return parseMtags(e.meeting_tag); return []; });
@@ -3903,7 +3904,8 @@ function Modal({ modal, files, onClose, addProject, addFile, addIssue, addTest, 
       if (modal.type === "project" && n.trim()) await addProject(n.trim(), cat || "project");
       if (modal.type === "file" && n.trim()) await addFile(n.trim(), cat);
       if (modal.type === "issue" && n.trim()) {
-        if (isEdit) await editIssue(e.id, { title: n.trim(), type: ty, priority: pr, description: desc, file_id: fid, estimated_pomodoros: ep, due_date: dd || null, repo_name: rn, branch_name: bn, meeting_tag: mtag.length ? JSON.stringify(mtag) : null });
+        if (isEdit && projSel && projSel !== e.project_id) { await db.moveTask(e.id, projSel); onMoved?.(); }
+        if (isEdit) await editIssue(e.id, { title: n.trim(), type: ty, priority: pr, description: desc, file_id: projSel && projSel !== e.project_id ? "" : fid, estimated_pomodoros: ep, due_date: dd || null, repo_name: rn, branch_name: bn, meeting_tag: mtag.length ? JSON.stringify(mtag) : null });
         else await addIssue(fid, n.trim(), ty, pr, desc, ep, dd || null, rn, bn, mtag.length ? JSON.stringify(mtag) : null);
       }
       if (modal.type === "test" && n.trim()) {
@@ -3916,6 +3918,13 @@ function Modal({ modal, files, onClose, addProject, addFile, addIssue, addTest, 
   };
   const titles = isEdit ? { issue: "Edit task", test: "Edit test case" } : { project: "New project", file: "Add file", issue: "New task", test: "New test case" };
   const planFields = (modal.type === "issue" || modal.type === "test") ? (<>
+    {isEdit && modal.type === "issue" && projects.length > 1 && <div>
+      <div style={{ fontSize: 11, color: "var(--muted)", marginBottom: 4 }}>Project</div>
+      <select aria-label="Project" value={projSel} onChange={ev => setProjSel(ev.target.value)} style={{ width: "100%", padding: "6px 10px", borderRadius: 6, fontSize: 12, background: "var(--surface)", color: "var(--text)", border: "1px solid var(--line)" }}>
+        {projects.filter(p => !p.archived_at || p.id === e.project_id).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+      {projSel !== e.project_id && <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 4 }}>Its focus history, notes and Up next spot move with it.</div>}
+    </div>}
     {fid && <div style={{ display: "flex", gap: 8 }}>
       <div style={{ flex: 1 }}>
         <div style={{ fontSize: 11, color: "var(--muted)", marginBottom: 4 }}>Repo</div>

@@ -36,7 +36,7 @@ function Ring({ size, stroke, left, total, color }) {
   return (<svg width={size} height={size} style={{ transform: "rotate(-90deg)", flexShrink: 0 }}><circle cx={size / 2} cy={size / 2} r={r} fill="none" style={{ stroke: "var(--line)" }} strokeWidth={stroke} /><circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeDasharray={c} strokeDashoffset={c * (1 - p)} strokeLinecap="round" /></svg>);
 }
 
-export default function TodayView({ projects, activeProjectId, tmr, taskName, onStart, onPause, onResume, onDone, onOpenFocus, onFocusMeeting, onAddScribble, onOpenItem, onReload, onQuickStart, onKeepGoing, onQuickStop, onProjectAdded, onOpenJournal, onOpenMeeting, quoteSource, showJournal = true, dailyGoal = 8, focusToday, roomNow, onOpenRoom, mobile, refreshOn }) {
+export default function TodayView({ projects, activeProjectId, tmr, taskName, onStart, onPause, onResume, onDone, onOpenFocus, onFocusMeeting, onAddScribble, onOpenItem, onReload, onQuickStart, onKeepGoing, onQuickStop, onProjectAdded, onOpenJournal, onOpenMeeting, onOpenInbox, quoteSource, showJournal = true, dailyGoal = 8, focusToday, roomNow, onOpenRoom, mobile, refreshOn }) {
   const [data, setData] = useState(null);
   const [wide, setWide] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 1180px)").matches);
   useEffect(() => { const mq = window.matchMedia("(min-width: 1180px)"); const on = () => setWide(mq.matches); mq.addEventListener("change", on); return () => mq.removeEventListener("change", on); }, []);
@@ -123,11 +123,16 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
   };
   const doneBox = (it) => <button aria-label={`Mark "${it.title}" done`} title="Mark done" onClick={() => markDone(it)} style={{ width: 16, height: 16, borderRadius: "50%", border: "1.5px solid var(--dim)", background: "transparent", cursor: "pointer", flexShrink: 0, padding: 0 }} />;
   // Quick add: a task in the active project, planned for today
+  // Quick add goes to the project picked beside the box: the one open in the sidebar unless you change it
+  const [quickProj, setQuickProj] = useState(null);
   const addQuick = async () => {
     const t = quickText.trim(); setQuickText(""); setQuickAdd(false);
     if (!t) return;
-    // Quick adds go to the Inbox; move them to a project later
-    try { const inbox = await db.ensureInbox(); if (!projects.some(p => p.id === inbox.id)) onProjectAdded?.(inbox); await db.createQuickTask(inbox.id, t, data?.today || null); changed(); } catch (e) { alert("Couldn't add the task: " + (e.message || e)); }
+    try {
+      let pid = quickProj || activeProjectId;
+      if (!pid) { const inbox = await db.ensureInbox(); if (!projects.some(p => p.id === inbox.id)) onProjectAdded?.(inbox); pid = inbox.id; }
+      await db.createQuickTask(pid, t, data?.today || null); changed();
+    } catch (e) { alert("Couldn't add the task: " + (e.message || e)); }
   };
   const finished = (row, status, prev) => {
     setOpen(null); changed();
@@ -219,7 +224,7 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
     ...openTasks.filter(t => !new Set([...upNextBase, ...earlier].map(keyOf)).has(keyOf(t)) && projects.some(p => p.id === t.project_id && !p.archived_at)).map(t => ({ ...t, reason: t.due_date ? `due ${new Date(t.due_date + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : "not planned" })),
   ]) : [];
   const planDay = showJournal && data ? <PlanDay date={ymdLocal()} source={quoteSource} mobile={mobile} candidates={planCandidates} plannedCount={upNextBase.length} pname={pname} existingTitles={new Set(upNextBase.map(r => r.title.trim().toLowerCase()))}
-    onAddTask={async (t) => { try { const inbox = await db.ensureInbox(); if (!projects.some(p => p.id === inbox.id)) onProjectAdded?.(inbox); await db.createQuickTask(inbox.id, t, data?.today || ymdLocal()); changed(); return true; } catch (e) { alert("Couldn't add the task: " + (e.message || e)); return false; } }}
+    onAddTask={async (t) => { try { let pid = activeProjectId; if (!pid) { const inbox = await db.ensureInbox(); if (!projects.some(p => p.id === inbox.id)) onProjectAdded?.(inbox); pid = inbox.id; } await db.createQuickTask(pid, t, data?.today || ymdLocal()); changed(); return true; } catch (e) { alert("Couldn't add the task: " + (e.message || e)); return false; } }}
     onPlan={async (items) => { try { await Promise.all(items.map(it => db.setPlannedFor(it.kind, it.id, data.today))); changed(); } catch (e) { alert("Couldn't plan them: " + (e.message || e)); } }} /> : null;
   const focusBar = focusToday ? (
     <div style={card}>
@@ -247,8 +252,13 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
           <div style={{ ...label, alignItems: "center" }}><span>Up next · planned for today</span>
             <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>{upNext.length || ""}
               <button onClick={() => setQuickAdd(v => !v)} title="Add a task for today" style={{ ...iconBtn, width: "auto", padding: "0 7px", fontSize: 11, textTransform: "none", letterSpacing: 0 }}>+ Task</button></span></div>
-          {quickAdd && <input autoFocus value={quickText} onChange={e => setQuickText(e.target.value)} onKeyDown={e => { if (e.key === "Enter") addQuick(); if (e.key === "Escape") { setQuickAdd(false); setQuickText(""); } }} onBlur={addQuick}
-            placeholder="New task for today (goes to your Inbox)…" style={{ width: "100%", boxSizing: "border-box", padding: "7px 10px", borderRadius: 6, fontSize: 12, background: "var(--bg)", color: "var(--text)", border: "1px solid var(--dim)", outline: "none", margin: "2px 0 4px", fontFamily: "inherit" }} />}
+          {quickAdd && <div style={{ display: "flex", gap: 6, margin: "2px 0 4px" }}>
+            <input autoFocus aria-label="New task for today" value={quickText} onChange={e => setQuickText(e.target.value)} onKeyDown={e => { if (e.key === "Enter") addQuick(); if (e.key === "Escape") { setQuickAdd(false); setQuickText(""); } }}
+              placeholder="New task for today… Enter adds" style={{ flex: 1, minWidth: 0, boxSizing: "border-box", padding: "7px 10px", borderRadius: 6, fontSize: 12, background: "var(--bg)", color: "var(--text)", border: "1px solid var(--dim)", outline: "none", fontFamily: "inherit" }} />
+            <select aria-label="Project for the new task" value={quickProj || activeProjectId || ""} onChange={e => setQuickProj(e.target.value)} style={{ maxWidth: 140, padding: "6px 8px", borderRadius: 6, fontSize: 12, background: "var(--bg)", color: "var(--soft)", border: "1px solid var(--dim)", fontFamily: "inherit" }}>
+              {projects.filter(p => !p.archived_at).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </div>}
           {!data ? <Empty>Loading…</Empty> : upNext.length === 0 ? <Empty>Nothing lined up. Plan tasks for today in Week, or add one here.</Empty> :
             lists.queue.map(item => {
               const isNow = running && tmr.tId === item.id;
@@ -290,6 +300,14 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
             <span style={{ fontSize: 10, color: "var(--muted)" }}>{n.source === "assistant" && <span style={{ color: "var(--purple)", background: "var(--tint-purple-bg)", border: "1px solid var(--tint-purple-bd)", borderRadius: 4, padding: "0 5px", marginRight: 6 }}>via assistant</span>}{new Date(n.created_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}{multi && pname[n.project_id] ? ` · ${pname[n.project_id]}` : ""}</span>
           </div>))}
         </div>);
+  const inbox = projects.find(p => !p.archived_at && p.name.trim().toLowerCase() === "inbox");
+  const inboxCount = inbox ? openTasks.filter(t => t.project_id === inbox.id).length : 0;
+  const inboxCard = inboxCount > 0 && onOpenInbox ? (
+    <div style={{ ...card, padding: "8px 14px", display: "flex", alignItems: "center", gap: 10 }}>
+      <span style={{ flex: 1, fontSize: 12.5, color: "var(--sub)" }}>{inboxCount} task{inboxCount === 1 ? "" : "s"} in your Inbox</span>
+      <button onClick={() => onOpenInbox(inbox.id)} style={{ ...btn(false), padding: "3px 10px", fontSize: 11.5 }}>Sort them</button>
+    </div>
+  ) : null;
   const othersCard = (() => {
         const shown = new Set([...upNextBase, ...(data?.due || []), ...earlier].map(keyOf));
         const live = new Set(projects.filter(p => !p.archived_at).map(p => p.id));
@@ -321,12 +339,14 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
       {errBox}
       {two ? (
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.7fr) minmax(0, 1fr)", gap: 12, alignItems: "start" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>{nowCard}{earlierCard}{upNextCard}{othersCard}</div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>{nowCard}{earlierCard}{upNextCard}{inboxCard}{othersCard}</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>{meetingsCard}{focusBar}{scribblesCard}{evening}</div>
         </div>
-      ) : (<>{nowCard}{earlierCard}{upNextCard}{meetingsCard}{othersCard}{focusBar}{scribblesCard}{evening}</>)}
+      ) : (<>{nowCard}{earlierCard}{upNextCard}{inboxCard}{meetingsCard}{othersCard}{focusBar}{scribblesCard}{evening}</>)}
 
       {open && <TaskDetailsPanel key={open.item.kind + open.item.id} item={open.item} projects={projects} mobile={mobile}
+        onMoved={(t, p, undo) => setToast({ text: `Moved to ${p?.name}`, undo: async () => { setToast(null); await undo(); } })}
+        onMerged={(text, undo) => setToast({ text, undo: async () => { setToast(null); await undo(); } })}
         inQueue={!!data?.queue.some(q => q.item?.id === open.item.id)} focusing={running && tmr.tId === open.item.id}
         onClose={() => setOpen(null)} onPrev={step(-1)} onNext={step(1)}
         onStart={(kind, item) => onStart(kind, item)} onQuick={running ? null : (kind, item) => onQuickStart(kind, item)} onFinish={finished} onChanged={changed}

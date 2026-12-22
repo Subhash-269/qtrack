@@ -37,7 +37,7 @@ const control = { width: "100%", background: "transparent", border: "none", outl
 const btn = (primary) => ({ padding: "7px 12px", borderRadius: 6, fontSize: 12, fontWeight: 500, background: primary ? "var(--title)" : "transparent", color: primary ? "var(--surface)" : C.soft, border: primary ? "1px solid var(--title)" : `1px solid ${C.dim}`, cursor: "pointer", whiteSpace: "nowrap" });
 const linkBtn = { background: "none", border: "none", color: C.muted, cursor: "pointer", fontSize: 10, textTransform: "uppercase", letterSpacing: 0.6, padding: 0 };
 
-export default function TaskDetailsPanel({ item, projects, inQueue, mobile, focusing, onClose, onPrev, onNext, onStart, onQuick, onFinish, onOpenInProject, onChanged }) {
+export default function TaskDetailsPanel({ item, projects, inQueue, mobile, focusing, onClose, onPrev, onNext, onStart, onQuick, onFinish, onOpenInProject, onChanged, onMoved, onMerged }) {
   const isTest = item.kind === "test";
   const [row, setRow] = useState(item);
   const [extra, setExtra] = useState(null);
@@ -99,6 +99,24 @@ export default function TaskDetailsPanel({ item, projects, inQueue, mobile, focu
 
   const toggleItem = (i) => save({ scratch_checklist: checklist.map((c, j) => j === i ? { ...c, done: !c.done } : c) });
   const addItem = () => { const t = newItem.trim(); if (!t) return; setNewItem(""); save({ scratch_checklist: [...checklist, { text: t, done: false }] }); };
+  // Move to another project: focus history, notes and the Up next spot move with it
+  const moveTo = async (projectId) => {
+    if (projectId === row.project_id) return;
+    const before = row.project_id;
+    setRow(r => ({ ...r, project_id: projectId, file_id: null }));
+    try { const undo = await db.moveTask(row.id, projectId); onChanged(); onMoved?.(row, projects.find(p => p.id === projectId), async () => { await db.undoSteps(undo); onChanged(); }); }
+    catch (e) { setRow(r => ({ ...r, project_id: before })); alert("Couldn't move it: " + (e.message || e)); }
+  };
+  // Merge this task into another one
+  const [merging, setMerging] = useState(false);
+  const [mergeQ, setMergeQ] = useState("");
+  const [mergeList, setMergeList] = useState(null);
+  const [mergeTarget, setMergeTarget] = useState(null);
+  const openMerge = () => { setMerging(true); db.getOpenTasks().then(l => setMergeList(l.filter(t => t.id !== row.id))).catch(() => setMergeList([])); };
+  const doMerge = async () => {
+    try { const r = await db.mergeTask(row.id, mergeTarget.id); onMerged?.(r.summary, async () => { await db.undoSteps(r.undo); onChanged(); }); onChanged(); onClose(); }
+    catch (e) { alert("Couldn't merge: " + (e.message || e)); }
+  };
   const saveDesc = () => { setEditingDesc(false); if (descDraft !== (row.description || "")) save({ description: descDraft }); };
 
   const onTouchStart = (e) => { touchY.current = e.touches[0].clientY; };
@@ -147,6 +165,11 @@ export default function TaskDetailsPanel({ item, projects, inQueue, mobile, focu
           <label style={field}><span style={fieldLabel}>{row.planned_for ? "Planned for" : "Plan for"}</span>
             <input type="date" value={row.planned_for || ""} onChange={e => save({ planned_for: e.target.value || null })} style={{ ...control, color: row.planned_for ? C.blue : C.sub }} />
           </label>
+          {!isTest && <label style={{ ...field, gridColumn: "1 / -1" }}><span style={fieldLabel}>Project</span>
+            <select aria-label="Project" value={row.project_id} onChange={e => moveTo(e.target.value)} style={control}>
+              {projects.filter(p => !p.archived_at || p.id === row.project_id).map(p => <option key={p.id} value={p.id} style={{ color: C.text, background: C.raise }}>{p.name}</option>)}
+            </select>
+          </label>}
         </div>
       </div>
 
@@ -189,6 +212,25 @@ export default function TaskDetailsPanel({ item, projects, inQueue, mobile, focu
           <Stat value={extra ? fmtDur(extra.focusedSeconds) : "–"} label="focused" />
           <Stepper value={row.estimated_pomodoros || 0} label="estimated" onChange={n => save({ estimated_pomodoros: n })} />
         </div>
+
+        {!isTest && (merging ? (
+          <div>
+            <div style={sh}><span>Merge into another task</span><button onClick={() => { setMerging(false); setMergeTarget(null); }} style={linkBtn}>cancel</button></div>
+            <div style={{ fontSize: 11.5, color: C.muted, marginBottom: 6 }}>Its focus time, notes, steps and description move to the task you pick; this one is closed as Skipped.</div>
+            {mergeTarget ? (<div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <span style={{ fontSize: 12.5, color: C.text }}>Merge into “{mergeTarget.title}”?</span>
+              <div style={{ display: "flex", gap: 6 }}><button onClick={doMerge} style={btn(true)}>Merge</button><button onClick={() => setMergeTarget(null)} style={btn(false)}>Pick another</button></div>
+            </div>) : (<>
+              <input aria-label="Find the task to merge into" autoFocus value={mergeQ} onChange={e => setMergeQ(e.target.value)} placeholder="Find the task to keep…" style={{ width: "100%", boxSizing: "border-box", background: C.raise, color: C.text, border: `1px solid ${C.dim}`, borderRadius: 6, padding: "6px 9px", fontSize: 12.5, outline: "none", fontFamily: "inherit" }} />
+              {(mergeList || []).filter(t => !mergeQ.trim() || t.title.toLowerCase().includes(mergeQ.trim().toLowerCase())).slice(0, 8).map(t => (
+                <button key={t.id} onClick={() => setMergeTarget(t)} style={{ ...linkRow, width: "100%", background: "none", border: "none", borderBottom: `1px solid ${C.line2}`, cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}>
+                  <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.title}</span>
+                  <span style={{ fontSize: 10.5, color: C.muted }}>{projects.find(p => p.id === t.project_id)?.name}</span>
+                </button>))}
+              {mergeList === null && <div style={{ fontSize: 12, color: C.muted }}>Loading…</div>}
+            </>)}
+          </div>
+        ) : <button onClick={openMerge} style={{ ...linkBtn, alignSelf: "flex-start" }}>Merge into another task…</button>)}
 
         {extra && (extra.linked.length > 0 || extra.notes.length > 0) && (
           <div>

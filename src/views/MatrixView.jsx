@@ -170,6 +170,7 @@ export default function MatrixView({ projects, activeProjectId, urgentDays = 2, 
       )}
 
       {open && <TaskDetailsPanel key={open.id} item={{ ...open, kind: "issue" }} projects={projects} mobile={mobile} inQueue={false} focusing={false}
+        onMoved={(t, p, undo) => setToast({ text: `Moved to ${p?.name}`, undo: async () => { setToast(null); await undo(); } })} onMerged={(text, undo) => setToast({ text, undo: async () => { setToast(null); await undo(); } })}
         onClose={() => setOpen(null)} onStart={(kind, item) => onStart?.(kind, item)} onQuick={(kind, item) => onQuickStart?.(kind, item)}
         onFinish={() => { setOpen(null); changed(); }} onChanged={changed} onOpenInProject={(kind, item) => { setOpen(null); onOpenItem?.(kind, item); }} />}
 
