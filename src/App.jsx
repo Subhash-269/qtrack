@@ -135,6 +135,7 @@ export default function App({ session }) {
   const daySessionsRef = useRef([]); useEffect(() => { daySessionsRef.current = daySessions; }, [daySessions]);
   const [dailyGoal, setDailyGoalState] = useState(db.DEFAULT_DAILY_GOAL);
   const [weekStart, setWeekStartState] = useState(1); // 1 Monday, 0 Sunday (saved to the account)
+  const [showFocusChart, setShowFocusChart] = useState(() => { try { return localStorage.getItem("qtrack_focus_chart_open") === "1"; } catch { return false; } }); // Focus page chart, collapsed by default
   const [tasksMode, setTasksModeState] = useState(() => { try { return localStorage.getItem("qtrack_tasks_mode") || "list"; } catch { return "list"; } }); // Tasks page: list or matrix
   const setTasksMode = (m) => { setTasksModeState(m); try { localStorage.setItem("qtrack_tasks_mode", m); } catch { /* storage blocked */ } };
   const [urgentDays, setUrgentDaysState] = useState(2);
@@ -221,11 +222,27 @@ export default function App({ session }) {
     return () => { supabase.removeChannel(channel); };
   }, []);
 
-  // Countdown interval
+  // Countdown from the clock, not by counting ticks: browsers slow timers down in background tabs,
+  // so "left - 1 per tick" lost time there. Time left = total - (now - startedAt), checked every second
+  // and again as soon as the tab is visible. A hidden tab still finishes the session (within about a minute).
+  const finishingRef = useRef(false);
   useEffect(() => {
-    if (tmr.st === "running") { tRef.current = setInterval(() => { setTmr(p => { if (p.left <= 1) { clearInterval(tRef.current); finishSession(p); return p; } return { ...p, left: p.left - 1 }; }); }, 1000); } else { if (tRef.current) clearInterval(tRef.current); }
-    return () => { if (tRef.current) clearInterval(tRef.current); };
-  }, [tmr.st]);
+    if (tmr.st !== "running") { if (tRef.current) clearInterval(tRef.current); return; }
+    finishingRef.current = false;
+    const tick = () => setTmr(p => {
+      if (p.st !== "running") return p;
+      const left = p.startedAt ? Math.max(0, p.total - Math.floor((Date.now() - new Date(p.startedAt).getTime()) / 1000)) : p.left - 1;
+      if (left <= 0) {
+        if (!finishingRef.current) { finishingRef.current = true; clearInterval(tRef.current); setTimeout(() => finishSession({ ...p, left: 0 }), 0); }
+        return { ...p, left: 0 };
+      }
+      return left === p.left ? p : { ...p, left };
+    });
+    tRef.current = setInterval(tick, 1000);
+    const onVisible = () => { if (document.visibilityState === "visible") tick(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { clearInterval(tRef.current); document.removeEventListener("visibilitychange", onVisible); };
+  }, [tmr.st, tmr.startedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (tmr.st === "running") document.title = `${FMT(tmr.left)} — ${tmr.type === "work" ? "Focus" : "Break"}`; else document.title = "QTrack"; }, [tmr.left, tmr.st, tmr.type]);
 
@@ -509,7 +526,16 @@ export default function App({ session }) {
             navPrefs={navPrefs} onNavPrefs={changeNavPrefs} projects={projects} onAssistant={() => setView("assistant")} onTutorial={() => setShowTutorial(true)} onSignOut={() => supabase.auth.signOut()} email={session.user.email} isDemo={isDemo} />}
           {view === "journal" && <JournalView mobile={mobile} quoteSource={quoteSource} />}
           {view === "room" && <RoomView fr={fr} mobile={mobile} projects={projects} tasks={issues.filter(i => !isTaskDone(i.status))} pendingCode={roomInvite} onClearPending={() => setRoomInvite(null)} onBeforeEnter={async () => { if (tmr.st !== "idle") { await savePartial(tmr); setTmr({ st: "idle", left: DUR.work, total: DUR.work, type: "work", done: 0, tType: null, tId: null, startedAt: null, pauseReason: null, pausedAt: null }); } }} />}
-          {view === "focus" && <div style={{ marginBottom: 14 }}><FocusChart projects={projects} mobile={mobile} refreshKey={daySessions} /></div>}
+          {view === "focus" && (() => {
+            const mins = Math.round(daySessions.filter(x => x.session_type === "work" && !["waiting", "interrupted", "meeting"].includes(x.subtype)).reduce((a, x) => a + (x.duration_seconds || 0), 0) / 60);
+            return (<div style={{ marginBottom: 14 }}>
+              <button onClick={() => { const v = !showFocusChart; setShowFocusChart(v); try { localStorage.setItem("qtrack_focus_chart_open", v ? "1" : "0"); } catch { /* storage blocked */ } }} aria-expanded={showFocusChart}
+                style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "8px 12px", background: "var(--surface)", border: "1px solid var(--line)", borderRadius: showFocusChart ? "8px 8px 0 0" : 8, cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, color: "var(--soft)", textAlign: "left" }}>
+                <span>{showFocusChart ? "▾" : "▸"}</span><span style={{ flex: 1 }}>Focus chart</span><span style={{ color: "var(--muted)" }}>today {Math.floor(mins / 60) ? `${Math.floor(mins / 60)}h ` : ""}{mins % 60}m · {showFocusChart ? "Hide" : "Show"}</span>
+              </button>
+              {showFocusChart && <FocusChart projects={projects} mobile={mobile} refreshKey={daySessions} />}
+            </div>);
+          })()}
           {view === "focus" && <FocusView daySessions={daySessions} dailyGoal={dailyGoal} onDailyGoal={changeDailyGoal} tmr={tmr} taskName={taskName} issues={issues} tests={testCases} start={startTmr} pause={pauseTmr} pauseWith={pauseWithReason} resume={resumeTmr} reset={resetTmr} focusOn={focusOn} tfm={tfm} tw={tw} queue={queue} projectId={activeProjectId} reload={reload} allSessions={allSessions} todaySessions={todaySessions} logManual={logManual} allNotes={notes} mobile={mobile} markDone={markDone} />}
           {view === "issues" && tasksMode === "matrix" && <MatrixView key={`mx-${issues.length}`} projects={projects} activeProjectId={activeProjectId} urgentDays={urgentDays} mobile={mobile}
             onOpenWeek={() => setView("week")} onQuickStart={(kind, item) => { if (item) quickStart(kind, item); setView("today"); }} onStart={startFromToday} onOpenItem={openItemInProject} onChanged={reload} />}
