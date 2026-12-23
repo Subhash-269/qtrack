@@ -157,9 +157,14 @@ export default function FocusChart({ projects, mobile, refreshKey }) {
           wake={{ on: view === "day" && dial.waking, ...dial.wake }} center={{ big: total, small: back === 0 ? "focused today" : "focused" }}
           ariaLabel={view === "clock" ? "Focus on a clock face: morning inside, afternoon and evening outside" : "Focus across the day"} />;
     dialBody = (
-      <div style={{ display: "flex", flexDirection: mobile ? "column" : "row", alignItems: "center", gap: mobile ? 12 : 28, marginTop: 14 }}>
+      // Desktop: a three-column grid keeps the dial dead centre in the card (lined up with the timer
+      // below it), with the legend in the right column. Mobile: dial centred, legend underneath.
+      <div style={mobile
+        ? { display: "flex", flexDirection: "column", alignItems: "center", gap: 12, marginTop: 14 }
+        : { display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", columnGap: 36, marginTop: 14 }}>
+        {!mobile && <span />}
         {err ? <div style={{ fontSize: 12, color: "var(--pink)", padding: 20 }}>{err}</div> : chart}
-        <div style={{ flex: 1, minWidth: 0, maxWidth: mobile ? "none" : 340, width: mobile ? "100%" : "auto", display: "flex", flexDirection: "column", gap: 9 }}>
+        <div style={{ minWidth: 0, width: "100%", maxWidth: mobile ? "none" : 300, display: "flex", flexDirection: "column", gap: 9 }}>
           {legend.length === 0 && sessions && <div style={{ fontSize: 12, color: C.muted }}>{back === 0 && view !== "week" ? "No focus yet today." : "No focus here."}</div>}
           {legend.map(([pid, v]) => (
             <div key={pid} style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 12.5, color: C.soft }}>
