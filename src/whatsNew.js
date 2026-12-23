@@ -1,5 +1,6 @@
 // "What's new" notes shown once at the top of the app. Newest first. Keep each to one short line.
 export const WHATS_NEW = [
+  { id: '2026-12-23', items: ['The Focus chart can now be a clock: a 24-hour day dial, a clock face, or a week of rings. Pick one above the chart; tap a block to see its task.', 'Today shows a small focus dial. Turn it off, or set your waking hours, in Settings → Planning.'] },
   { id: '2026-12-22', items: ['Move a task to another project from its panel or the Edit dialog; its focus history comes along.', 'Merge a duplicate task into another, keeping its pomodoros.', 'The timer keeps time in background tabs.'] },
   { id: '2026-12-07', items: ['Tasks → Matrix: see your tasks as Urgent / Important and drag them between boxes. Works for Today, this week, one project or all.'] },
   { id: '2026-12-06', items: ['If everyone else leaves a focus room, your timer carries on solo from the same point.'] },

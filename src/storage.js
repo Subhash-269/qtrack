@@ -911,13 +911,26 @@ export async function getFocusSessionsBetween(startISO, endISO) {
   const out = []
   for (let from = 0; from < 20000; from += 1000) {
     const { data, error } = await supabase.from('focus_sessions')
-      .select('project_id, completed_at, duration_seconds, session_type, subtype')
+      .select('project_id, completed_at, duration_seconds, session_type, subtype, issue_id, test_case_id')
       .eq('user_id', user_id).gte('completed_at', startISO).lt('completed_at', endISO)
       .order('completed_at', { ascending: true }).range(from, from + 999)
     if (error) throw error
     out.push(...(data || []))
     if (!data || data.length < 1000) break
   }
+  return out
+}
+
+// Titles of the tasks and test cases behind focus sessions, for the clock charts' "tap a block"
+export async function getTaskTitles(issueIds = [], testIds = []) {
+  const out = {}
+  const grab = async (table, ids, prefix) => {
+    if (!ids.length) return
+    const { data, error } = await supabase.from(table).select('id, title').in('id', [...new Set(ids)].slice(0, 500))
+    if (error) throw error
+    for (const r of data || []) out[prefix + r.id] = r.title
+  }
+  await Promise.all([grab('issues', issueIds, 'i:'), grab('test_cases', testIds, 't:')])
   return out
 }
 
