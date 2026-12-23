@@ -250,20 +250,21 @@ export default function App({ session }) {
   const finishSession = async (p) => {
     try { if (Notification.permission === "granted") new Notification(p.type === "work" ? "Focus done!" : "Break over!", { body: p.type === "work" ? "Time for a break." : "Ready to focus?" }); } catch {}
     try { const ctx = new AudioContext(); const o = ctx.createOscillator(); const g = ctx.createGain(); o.connect(g); g.connect(ctx.destination); o.frequency.value = 800; g.gain.value = 0.3; o.start(); setTimeout(() => { o.frequency.value = 1000; }, 150); setTimeout(() => { o.stop(); ctx.close(); }, 400); } catch {}
-    // A finished "Just start" asks to keep going instead of starting a break
-    if (p.type === "work" && p.total === QUICK) {
-      try { await db.saveFocusSession(p.pid || activeProjectId, p.tType === "issue" ? p.tId : null, p.tType === "test" ? p.tId : null, "work", p.total, "focus", ""); loadToday(); } catch (e) { console.error(e); }
-      setTmr({ st: "idle", left: DUR.work, total: DUR.work, type: "work", done: p.done, tType: p.tType, tId: p.tId, pid: p.pid, startedAt: null, quickDone: true });
-      return;
-    }
-    // Only the part not logged already (a task switch or a focus room logs its own share)
-    const workSecs = p.total - (p.taskOffset || 0);
-    if (p.type === "work" && workSecs >= 10) { try { await db.saveFocusSession(p.pid || activeProjectId, p.tType === "issue" ? p.tId : null, p.tType === "test" ? p.tId : null, p.type, workSecs, p.tType === "study" ? "study" : "focus", p.studyTopic || ""); loadToday(); } catch (e) { console.error(e); } }
-    // Long break only after 4 in a row: a long gap before this pomodoro means the run starts again
+    // What the timer becomes next. A finished "Just start" asks to keep going instead of starting a
+    // break; otherwise a long break only after 4 in a row (a long gap before this pomodoro restarts the run).
+    const quick = p.type === "work" && p.total === QUICK;
     let nt, nc;
-    if (p.type === "work") { const startMs = Date.now() - p.total * 1000; ({ type: nt, done: nc } = afterWork(p.done, startMs, lastFocusEnd(daySessionsRef.current, startMs))); }
+    if (quick) { nt = "work"; nc = p.done; }
+    else if (p.type === "work") { const startMs = Date.now() - p.total * 1000; ({ type: nt, done: nc } = afterWork(p.done, startMs, lastFocusEnd(daySessionsRef.current, startMs))); }
     else { nt = "work"; nc = p.type === "long_break" ? 0 : p.done; }
-    setTmr({ st: "idle", left: DUR[nt], total: DUR[nt], type: nt, done: nc, tType: p.tType, tId: p.tId, pid: p.pid, studyTopic: p.studyTopic, startedAt: null });
+    const next = { st: "idle", left: DUR[nt], total: DUR[nt], type: nt, done: nc, tType: p.tType, tId: p.tId, pid: p.pid, studyTopic: p.studyTopic, startedAt: null, ...(quick ? { quickDone: true } : {}) };
+    // Every open tab and device reaches 0:00; only the one that claims the finish logs the session.
+    // Only the part not logged already (a task switch or a focus room logs its own share).
+    const workSecs = quick ? p.total : p.total - (p.taskOffset || 0);
+    if (p.type === "work" && workSecs >= 10 && await db.claimTimerFinish(p.startedAt, next)) {
+      try { await db.saveFocusSession(p.pid || activeProjectId, p.tType === "issue" ? p.tId : null, p.tType === "test" ? p.tId : null, "work", workSecs, quick || p.tType !== "study" ? "focus" : "study", quick ? "" : (p.studyTopic || "")); loadToday(); } catch (e) { console.error(e); }
+    }
+    setTmr(next);
   };
 
   const startTmr = (tt, ti) => { if (Notification.permission === "default") Notification.requestPermission(); setTmr(p => ({ ...p, st: "running", tType: tt || p.tType, tId: ti || p.tId, startedAt: new Date().toISOString(), pauseReason: null, pausedAt: null })); };

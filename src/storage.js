@@ -430,24 +430,50 @@ export async function getTimerState() {
 }
 
 let timerExtraCols = true
+// The timer runs in every open tab and device, and each one reaches 0:00. Only the first to
+// claim the finish may log the session: it writes the next timer state (`next`, so the realtime
+// echo matches what every tab ends up showing) only if the row is still the same running session. The others match nothing and skip logging (two tabs used to log every
+// pomodoro twice). If the claim can't be checked (offline, old row), log anyway: a lost session
+// is worse than a duplicate.
+export async function claimTimerFinish(startedAt, next) {
+  if (!startedAt) return true
+  try {
+    const user_id = await uid()
+    const { data, error } = await supabase.from('timer_state')
+      .update(timerFields(next))
+      .eq('user_id', user_id).eq('state', 'running').eq('started_at', startedAt)
+      .select('user_id')
+    if (error) return true
+    if (data && data.length) return true
+    // Nothing matched. Skip only when the row shows another tab finished it (no longer running) or a
+    // newer session has started since. Anything else (e.g. this tab was offline and the row is
+    // stale): log rather than lose it.
+    const { data: row } = await supabase.from('timer_state').select('state, started_at').eq('user_id', user_id).maybeSingle()
+    if (!row) return true
+    if (row.state !== 'running') return false
+    return !(row.started_at && new Date(row.started_at).getTime() > new Date(startedAt).getTime())
+  } catch { return true }
+}
+
+const timerFields = (state) => ({
+  state: state.st,
+  session_type: state.type,
+  sessions_completed: state.done,
+  total_seconds: state.total,
+  remaining_seconds: state.left,
+  started_at: state.startedAt || null,
+  task_type: state.tType || null,
+  task_id: state.tId || null,
+  study_topic: state.studyTopic || '',
+  ...(timerExtraCols ? { project_id: state.pid || null, pause_reason: state.pauseReason || null, paused_at: state.pausedAt || null } : {}),
+  updated_at: new Date().toISOString()
+})
+
 export async function saveTimerState(state) {
   const user_id = await uid()
   const { data, error } = await supabase
     .from('timer_state')
-    .upsert({
-      user_id,
-      state: state.st,
-      session_type: state.type,
-      sessions_completed: state.done,
-      total_seconds: state.total,
-      remaining_seconds: state.left,
-      started_at: state.startedAt || null,
-      task_type: state.tType || null,
-      task_id: state.tId || null,
-      study_topic: state.studyTopic || '',
-      ...(timerExtraCols ? { project_id: state.pid || null, pause_reason: state.pauseReason || null, paused_at: state.pausedAt || null } : {}),
-      updated_at: new Date().toISOString()
-    }, { onConflict: 'user_id' })
+    .upsert({ user_id, ...timerFields(state) }, { onConflict: 'user_id' })
     .select()
     .single()
   // Before the 20261122 migration these columns don't exist yet: stop sending them and retry
