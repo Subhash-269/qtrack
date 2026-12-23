@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef, Fragment } from "react";
+import { DeleteTaskDialog } from "./components/DeleteTaskDialog";
 import { farFutureNote } from "./dueCheck";
 import NavIcon from "./components/NavIcon";
 import { supabase, isDemo } from "./supabaseClient";
@@ -439,7 +440,7 @@ export default function App({ session }) {
   const fmtDue = (d) => { if (!d) return null; const dt = new Date(d + "T00:00:00"); const today = new Date(); today.setHours(0,0,0,0); const diff = Math.ceil((dt - today) / 86400000); if (diff < 0) return { text: `${Math.abs(diff)}d overdue`, color: "var(--pink)" }; if (diff === 0) return { text: "Due today", color: "var(--amber)" }; if (diff === 1) return { text: "Tomorrow", color: "var(--blue)" }; return { text: dt.toLocaleDateString("en-US", { month: "short", day: "numeric" }), color: "var(--muted)" }; };
   const updIS = async (id, s) => { await db.updateIssueStatus(id, s); await reload(); };
   const updTS = async (id, s) => { await db.updateTestStatus(id, s); await reload(); };
-  const delI = async (id) => { await db.deleteIssue(id); await reload(); };
+  const delI = async (id, opts) => { try { await db.deleteIssue(id, opts); } catch (e) { alert("Couldn't delete it: " + (e.message || e)); } await reload(); };
   const delT = async (id) => { await db.deleteTestCase(id); await reload(); };
   const delF = async (id) => { await db.deleteFile(id); await reload(); };
   const editIssue = async (id, fields) => { await db.updateIssue(id, fields); await reload(); setModal(null); };
@@ -1854,14 +1855,12 @@ function IssuesView({ takeOpenId, issues, files, fm, filterType, setFilterType, 
   const open = issues.filter(i => !isTaskDone(i.status)).sort(sortFn);
   const resolved = issues.filter(i => isTaskDone(i.status)).sort(sortFn);
 
-  // Every task delete goes through here. Focus time can't be recreated, so a task with any is
-  // marked done instead of deleted (storage.deleteIssue enforces the same rule).
-  const askDelete = (task, after) => {
-    const n = pomCount("issue", task.id), s = n === 1 ? "" : "s";
-    if (n === 0) { if (confirm(`Delete "${task.title}"?`)) { del(task.id); after?.(); } return; }
-    if (isTaskDone(task.status)) { alert(`"${task.title}" has ${n} focus session${s} on it, so it's kept to hold that time. It's already done.`); return; }
-    if (confirm(`"${task.title}" has ${n} focus session${s} on it. Deleting would lose that time, so it will be marked done instead.\n\nMark it done?`)) { del(task.id); after?.(); }
-  };
+  // Every task delete goes through the dialog: a task with focus time asks whether to keep that
+  // time (the task is marked done) or delete it too.
+  const [deleting, setDeleting] = useState(null);
+  const askDelete = (task, after) => setDeleting({ task, after });
+  const deleteDialog = deleting && <DeleteTaskDialog task={deleting.task} alreadyDone={isTaskDone(deleting.task.status)} onCancel={() => setDeleting(null)}
+    onChoose={async (c) => { await del(deleting.task.id, { withFocus: c === "delete" }); deleting.after?.(); setDeleting(null); }} />;
 
   // Detail modal
   const vi = viewId ? issues.find(x => x.id === viewId) : null;
@@ -1869,6 +1868,7 @@ function IssuesView({ takeOpenId, issues, files, fm, filterType, setFilterType, 
     const lt = ltIds(vi.id); const done = pomCount("issue", vi.id); const est = vi.estimated_pomodoros || 0; const due = fmtDue(vi.due_date); const inotes = notesByIssue(vi.id);
     return (
       <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100 }} onClick={() => setViewId(null)}>
+        {deleteDialog}
         <div onClick={e => e.stopPropagation()} style={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 12, padding: "20px 24px", width: 560, maxWidth: "calc(100vw - 32px)", boxSizing: "border-box", maxHeight: "80vh", overflowY: "auto" }}>
           {/* Header */}
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
@@ -1934,7 +1934,7 @@ function IssuesView({ takeOpenId, issues, files, fm, filterType, setFilterType, 
       </div>}
     </div>); };
 
-  return (<div>
+  return (<div>{deleteDialog}
     <div style={{ display: "flex", gap: 6, marginBottom: 16, flexWrap: "wrap", alignItems: "center" }}><Pill active={filterType === "all"} onClick={() => setFilterType("all")}>All</Pill><Pill active={filterType === "bug"} onClick={() => setFilterType("bug")}>Bugs</Pill><Pill active={filterType === "todo"} onClick={() => setFilterType("todo")}>To-dos</Pill><span style={{ width: 1, height: 16, background: "var(--line)", margin: "0 4px" }} /><Select value={filterFile} onChange={setFilterFile} options={[{ value: "all", label: "All files" }, ...files.map(f => ({ value: f.id, label: f.name }))]} /><Select value={filterPriority} onChange={setFilterPriority} options={[{ value: "all", label: "All priorities" }, ...PRIORITIES.map(p => ({ value: p, label: p }))]} /><span style={{ width: 1, height: 16, background: "var(--line)", margin: "0 4px" }} /><select value={sortBy} onChange={e => setSortBy(e.target.value)} style={{ padding: "4px 8px", borderRadius: 4, fontSize: 10, background: "var(--surface)", color: "var(--sub)", border: "1px solid var(--line)", outline: "none", cursor: "pointer" }}><option value="created">Newest</option><option value="due">Due date</option><option value="priority">Priority</option><option value="status">Status</option></select><span style={{ flex: 1 }} /><button onClick={() => setViewMode("card")} title="Cards" style={{ background: viewMode === "card" ? "var(--line)" : "none", border: "none", color: viewMode === "card" ? "var(--text)" : "var(--dim)", cursor: "pointer", fontSize: 12, padding: "4px 6px", borderRadius: 4 }}>◫</button><button onClick={() => setViewMode("list")} title="List" style={{ background: viewMode === "list" ? "var(--line)" : "none", border: "none", color: viewMode === "list" ? "var(--text)" : "var(--dim)", cursor: "pointer", fontSize: 12, padding: "4px 6px", borderRadius: 4 }}>≡</button></div>
     {issues.length === 0 && <EmptyState icon="◉" title="No tasks found" sub="Create tasks to track bugs and to-dos" action="New task" onAction={onAdd} />}
     {viewMode === "card" && <>

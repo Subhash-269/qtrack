@@ -323,7 +323,9 @@ export async function addToQueue(client, userId, { task_id }) {
 // Delete a task. In the database, deleting a task cascades to its issue_test_links and sets
 // focus_sessions.issue_id / notes.linked_issue_id to null; task_queue has no foreign key. So we
 // snapshot all of those first, and undo restores the task with the same id and re-links the rest.
-export async function deleteTask(client, userId, { task_id }, now = Date.now()) {
+// Focus time can't be recreated, so a task with any is only deleted with with_focus (the user chose
+// to delete the time too, which takes it off their totals); otherwise it is marked done and keeps it.
+export async function deleteTask(client, userId, { task_id, with_focus = false }, now = Date.now()) {
   const task = one(await client.from('issues').select('*').eq('user_id', userId).eq('id', task_id).maybeSingle())
   if (!task) throw new UserError(`No task with id ${task_id}. Use search_tasks to find its id.`)
   const row = await timerRow(client, userId)
@@ -339,14 +341,12 @@ export async function deleteTask(client, userId, { task_id }, now = Date.now()) 
     byUser('notes').eq('linked_issue_id', task.id),
   ])).map(many)
 
-  // Focus time can't be recreated, so a task with any is marked done instead of deleted: it keeps
-  // its pomodoros and session history. Only tasks with no focus are really deleted.
   const focus = sessions.filter(s => s.session_type === 'work')
-  if (focus.length) {
+  if (focus.length && !with_focus) {
     const mins = Math.round(focus.reduce((a, s) => a + (s.duration_seconds || 0), 0) / 60)
     const n = `${focus.length} focus session${focus.length === 1 ? '' : 's'} (${mins} min)`
     if (isTaskDone(task.status)) {
-      return { summary: `Kept "${task.title}": it has ${n}, and tasks with focus time are never deleted. It is already done.`, data: { task_id: task.id, title: task.title, kept: true, already_done: true, focus_sessions: focus.length, focus_minutes: mins }, undo: null }
+      return { summary: `Kept "${task.title}": it has ${n} and is already done. To delete it and that time, ask the user, then call again with with_focus: true.`, data: { task_id: task.id, title: task.title, kept: true, already_done: true, focus_sessions: focus.length, focus_minutes: mins }, undo: null }
     }
     const resolved_at = new Date(now).toISOString()
     one(await client.from('issues').update({ status: 'done', resolved_at }).eq('id', task.id).eq('user_id', userId))
@@ -354,12 +354,13 @@ export async function deleteTask(client, userId, { task_id }, now = Date.now()) 
     const undo = [{ op: 'update', table: 'issues', id: task.id, values: { status: task.status, resolved_at: task.resolved_at ?? null } }]
     if (queue.length) undo.unshift({ op: 'insert', table: 'task_queue', rows: queue })
     return {
-      summary: `Marked "${task.title}" done instead of deleting it: it has ${n}, which would be lost. Tasks with no focus time are deleted outright.`,
+      summary: `Marked "${task.title}" done instead of deleting it: it has ${n}, which would be lost. If the user wants that time gone too, call again with with_focus: true.`,
       data: { task_id: task.id, title: task.title, kept: true, marked_done: true, removed_from_queue: queue.length > 0, focus_sessions: focus.length, focus_minutes: mins },
       undo,
     }
   }
 
+  if (with_focus && sessions.length) one(await client.from('focus_sessions').delete().eq('issue_id', task.id).eq('user_id', userId))
   for (const q of queue) one(await client.from('task_queue').delete().eq('id', q.id).eq('user_id', userId))
   one(await client.from('issues').delete().eq('id', task.id).eq('user_id', userId))
 
@@ -367,15 +368,15 @@ export async function deleteTask(client, userId, { task_id }, now = Date.now()) 
   const undo = []
   if (notes.length) undo.push({ op: 'relink', table: 'notes', ids: notes.map(n => n.id), values: { linked_issue_id: task.id } })
   // focus_sessions has no UPDATE policy (sessions never change), so swap the unlinked rows for the originals
-  if (sessions.length) undo.push({ op: 'replace', table: 'focus_sessions', rows: sessions })
+  if (sessions.length) undo.push(with_focus ? { op: 'insert', table: 'focus_sessions', rows: sessions } : { op: 'replace', table: 'focus_sessions', rows: sessions })
   if (queue.length) undo.push({ op: 'insert', table: 'task_queue', rows: queue })
   if (links.length) undo.push({ op: 'insert', table: 'issue_test_links', rows: links })
   undo.push({ op: 'insert', table: 'issues', rows: [task] })
 
-  const kept = [sessions.length && `${sessions.length} focus session${sessions.length === 1 ? '' : 's'}`, notes.length && `${notes.length} note${notes.length === 1 ? '' : 's'}`].filter(Boolean)
+  const kept = [!with_focus && sessions.length && `${sessions.length} focus session${sessions.length === 1 ? '' : 's'}`, notes.length && `${notes.length} note${notes.length === 1 ? '' : 's'}`].filter(Boolean)
   return {
-    summary: `Deleted task "${task.title}"${kept.length ? ` (its ${kept.join(' and ')} stay, unlinked)` : ''}. Undo within 10 minutes restores it.`,
-    data: { task_id: task.id, title: task.title, removed_from_queue: queue.length > 0, unlinked: { focus_sessions: sessions.length, notes: notes.length, test_links: links.length } },
+    summary: `Deleted task "${task.title}"${with_focus && sessions.length ? ` and its ${sessions.length} focus session${sessions.length === 1 ? '' : 's'}` : ''}${kept.length ? ` (its ${kept.join(' and ')} stay, unlinked)` : ''}. Undo within 10 minutes restores it.`,
+    data: { task_id: task.id, title: task.title, removed_from_queue: queue.length > 0, deleted_focus_sessions: with_focus ? sessions.length : 0, unlinked: { focus_sessions: with_focus ? 0 : sessions.length, notes: notes.length, test_links: links.length } },
     undo,
   }
 }
