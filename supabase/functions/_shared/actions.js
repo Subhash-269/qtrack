@@ -339,6 +339,27 @@ export async function deleteTask(client, userId, { task_id }, now = Date.now()) 
     byUser('notes').eq('linked_issue_id', task.id),
   ])).map(many)
 
+  // Focus time can't be recreated, so a task with any is marked done instead of deleted: it keeps
+  // its pomodoros and session history. Only tasks with no focus are really deleted.
+  const focus = sessions.filter(s => s.session_type === 'work')
+  if (focus.length) {
+    const mins = Math.round(focus.reduce((a, s) => a + (s.duration_seconds || 0), 0) / 60)
+    const n = `${focus.length} focus session${focus.length === 1 ? '' : 's'} (${mins} min)`
+    if (isTaskDone(task.status)) {
+      return { summary: `Kept "${task.title}": it has ${n}, and tasks with focus time are never deleted. It is already done.`, data: { task_id: task.id, title: task.title, kept: true, already_done: true, focus_sessions: focus.length, focus_minutes: mins }, undo: null }
+    }
+    const resolved_at = new Date(now).toISOString()
+    one(await client.from('issues').update({ status: 'done', resolved_at }).eq('id', task.id).eq('user_id', userId))
+    for (const q of queue) one(await client.from('task_queue').delete().eq('id', q.id).eq('user_id', userId))
+    const undo = [{ op: 'update', table: 'issues', id: task.id, values: { status: task.status, resolved_at: task.resolved_at ?? null } }]
+    if (queue.length) undo.unshift({ op: 'insert', table: 'task_queue', rows: queue })
+    return {
+      summary: `Marked "${task.title}" done instead of deleting it: it has ${n}, which would be lost. Tasks with no focus time are deleted outright.`,
+      data: { task_id: task.id, title: task.title, kept: true, marked_done: true, removed_from_queue: queue.length > 0, focus_sessions: focus.length, focus_minutes: mins },
+      undo,
+    }
+  }
+
   for (const q of queue) one(await client.from('task_queue').delete().eq('id', q.id).eq('user_id', userId))
   one(await client.from('issues').delete().eq('id', task.id).eq('user_id', userId))
 

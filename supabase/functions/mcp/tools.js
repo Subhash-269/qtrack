@@ -407,7 +407,7 @@ export const TOOLS = {
     scope: 'write',
     destructive: true,
     title: 'Delete task',
-    description: 'Permanently delete one task (not a test case). Needs its task_id from search_tasks or get_today; confirm with the user first, naming the task. Its focus sessions and notes are kept but unlinked, and it leaves the queue. Refused while the task is being timed. Can be undone for 10 minutes with the returned undo_id.',
+    description: 'Delete one task (not a test case). Needs its task_id from search_tasks or get_today; confirm with the user first, naming the task. A task with any focus time is never deleted, because that time can’t be recreated: it is marked done instead and keeps its pomodoros (say so to the user). A task with no focus time is deleted; its notes are kept but unlinked. Either way it leaves the queue. Refused while the task is being timed. Can be undone for 10 minutes with the returned undo_id.',
     input: (z) => ({ task_id: z.string().describe('Id of the task to delete') }),
     run: ({ client, userId }, args) => deleteTask(client, userId, args),
   },

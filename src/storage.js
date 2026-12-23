@@ -193,9 +193,16 @@ export async function updateIssue(id, updates) {
   if (error) throw error
 }
 
+// Focus time can't be recreated, so a task with any focus on it is marked done instead of deleted:
+// it keeps its pomodoros and session history. Returns { deleted } or { markedDone, sessions }.
 export async function deleteIssue(id) {
+  const { data: focus, error: e1 } = await supabase.from('focus_sessions').select('id').eq('issue_id', id).eq('session_type', 'work')
+  if (e1) throw e1
+  const count = (focus || []).length
+  if (count > 0) { await updateIssueStatus(id, 'done'); return { markedDone: true, sessions: count } }
   const { error } = await supabase.from('issues').delete().eq('id', id)
   if (error) throw error
+  return { deleted: true }
 }
 
 // ============================================
