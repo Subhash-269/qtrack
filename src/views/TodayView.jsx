@@ -6,6 +6,9 @@ import { EveningCard } from "../components/JournalCards";
 import PlanDay from "../components/PlanDay";
 import { meetingPomodoros, dayCapacity } from "../../supabase/functions/_shared/week.js";
 import { ymdLocal } from "../journal";
+import { FocusDial } from "../components/FocusDial";
+import { chartSettings, sessionSpans } from "../components/focusDialData";
+import { projectColor } from "../components/projectColors";
 
 // Today: the default screen. What's running, what's next, what's due, today's meetings
 // and quick scribbles, across every project.
@@ -36,7 +39,7 @@ function Ring({ size, stroke, left, total, color }) {
   return (<svg width={size} height={size} style={{ transform: "rotate(-90deg)", flexShrink: 0 }}><circle cx={size / 2} cy={size / 2} r={r} fill="none" style={{ stroke: "var(--line)" }} strokeWidth={stroke} /><circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeDasharray={c} strokeDashoffset={c * (1 - p)} strokeLinecap="round" /></svg>);
 }
 
-export default function TodayView({ projects, activeProjectId, tmr, taskName, onStart, onPause, onResume, onDone, onOpenFocus, onFocusMeeting, onAddScribble, onOpenItem, onReload, onQuickStart, onKeepGoing, onQuickStop, onProjectAdded, onOpenJournal, onOpenMeeting, onOpenInbox, quoteSource, showJournal = true, dailyGoal = 8, focusToday, roomNow, onOpenRoom, mobile, refreshOn }) {
+export default function TodayView({ projects, activeProjectId, tmr, taskName, onStart, onPause, onResume, onDone, onOpenFocus, onFocusMeeting, onAddScribble, onOpenItem, onReload, onQuickStart, onKeepGoing, onQuickStop, onProjectAdded, onOpenJournal, onOpenMeeting, onOpenInbox, quoteSource, showJournal = true, dailyGoal = 8, focusToday, daySessions = [], roomNow, onOpenRoom, mobile, refreshOn }) {
   const [data, setData] = useState(null);
   const [wide, setWide] = useState(() => typeof window !== "undefined" && window.matchMedia("(min-width: 1180px)").matches);
   useEffect(() => { const mq = window.matchMedia("(min-width: 1180px)"); const on = () => setWide(mq.matches); mq.addEventListener("change", on); return () => mq.removeEventListener("change", on); }, []);
@@ -226,13 +229,37 @@ export default function TodayView({ projects, activeProjectId, tmr, taskName, on
   const planDay = showJournal && data ? <PlanDay date={ymdLocal()} source={quoteSource} mobile={mobile} candidates={planCandidates} plannedCount={upNextBase.length} pname={pname} existingTitles={new Set(upNextBase.map(r => r.title.trim().toLowerCase()))}
     onAddTask={async (t) => { try { let pid = activeProjectId; if (!pid) { const inbox = await db.ensureInbox(); if (!projects.some(p => p.id === inbox.id)) onProjectAdded?.(inbox); pid = inbox.id; } await db.createQuickTask(pid, t, data?.today || ymdLocal()); changed(); return true; } catch (e) { alert("Couldn't add the task: " + (e.message || e)); return false; } }}
     onPlan={async (items) => { try { await Promise.all(items.map(it => db.setPlannedFor(it.kind, it.id, data.today))); changed(); } catch (e) { alert("Couldn't plan them: " + (e.message || e)); } }} /> : null;
-  const focusBar = focusToday ? (
+  const dialPrefs = chartSettings();
+  const focusBar = !focusToday ? null : dialPrefs.todayDial ? (() => {
+    // A small 24-hour dial: each block a session at the time it happened; the running one in amber
+    const now = new Date(), dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const nowH = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
+    const liveSec = tmr?.st === "running" && tmr.type === "work" ? Math.max(0, tmr.total - tmr.left) : 0;
+    const colorOf = Object.fromEntries(projects.map(p => [p.id, projectColor(p)]));
+    const nameOf = Object.fromEntries(projects.map(p => [p.id, p.name]));
+    const m = Math.round(focusToday.seconds / 60);
+    return (
+      <div style={card}>
+        <div style={label}><span>Today's focus</span></div>
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <FocusDial compact size={92} spans={sessionSpans(daySessions, dayStart)} colorOf={colorOf} nameOf={nameOf} nowH={nowH}
+            live={liveSec > 30 ? { from: Math.max(0, nowH - liveSec / 3600), to: nowH } : null} wake={{ on: false, ...dialPrefs.wake }} ariaLabel="Today's focus across the day" />
+          <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+            <span style={{ fontSize: 20, fontWeight: 500, color: "var(--text)", fontFamily: "'SF Mono', monospace" }}>{m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`}</span>
+            <span style={{ fontSize: 12, color: "var(--muted)" }}>{focusToday.pomodoros} of {dailyGoal} pomodoros</span>
+            {liveSec > 30 && <span style={{ fontSize: 12, color: "var(--amber)" }}>● running: {Math.floor(liveSec / 60)} min so far</span>}
+            <button onClick={onOpenFocus} style={{ background: "none", border: "none", padding: 0, marginTop: 2, fontSize: 11, color: "var(--muted)", cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}>See the full chart in Focus →</button>
+          </div>
+        </div>
+      </div>
+    );
+  })() : (
     <div style={card}>
       <div style={label}><span>Today's focus</span><span style={{ textTransform: "none", letterSpacing: 0 }}>{Math.round(focusToday.seconds / 60)} min · {focusToday.pomodoros} of {dailyGoal}</span></div>
       <div style={{ height: 5, borderRadius: 3, background: "var(--line)", overflow: "hidden" }}><i style={{ display: "block", height: "100%", width: `${Math.min(100, (focusToday.pomodoros / dailyGoal) * 100)}%`, background: "var(--green)" }} /></div>
       <button onClick={onOpenFocus} style={{ background: "none", border: "none", padding: 0, marginTop: 4, fontSize: 11, color: "var(--muted)", cursor: "pointer", textAlign: "left", fontFamily: "inherit" }}>See the full chart in Focus →</button>
     </div>
-  ) : null;
+  );
   const two = wide && !mobile && !open;
   const evening = showJournal && new Date().getHours() >= 17 ? <EveningCard date={ymdLocal()} source={quoteSource} mobile={!two} leftovers={(data?.planned || []).filter(it => !earlierKeys.has(keyOf(it)))} onReplan={() => setReplanning((data?.planned || []).filter(it => !earlierKeys.has(keyOf(it))))} onOpenJournal={onOpenJournal} /> : null;
   const errBox = err ? <div style={{ ...card, color: "var(--pink)", fontSize: 12 }}>Couldn't load Today: {err} <button onClick={load} style={{ ...btn(false), marginLeft: 8, padding: "2px 10px" }}>Retry</button></div> : null;

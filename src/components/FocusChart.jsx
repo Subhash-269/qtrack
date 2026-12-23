@@ -2,18 +2,22 @@ import { useState, useEffect } from "react";
 import * as db from "../storage";
 import { projectColor } from "./projectColors";
 import { rangeWindow, bucketFocus, niceMax, fmtDuration, ymd } from "./focusChartData";
+import { VIEWS, VIEW_LABEL, chartSettings, saveChartPrefs, sessionSpans, fmtRange } from "./focusDialData";
+import { FocusDial, WeekRings } from "./FocusDial";
 
 // Today's focus chart: focus time per hour (Today) or per day (Week, Month, Custom), split by
 // project color, across all projects or a chosen few. Range and filter are remembered per device.
+// Views: Bars (this chart), Day (24-hour dial), Clock (12-hour face, two rings), Week (day rings).
 // See docs/proposals/today-focus-chart.
 
 const C = { side: "var(--side)", raise: "var(--surface)", line: "var(--line)", line2: "var(--line2)", dim: "var(--dim)", muted: "var(--muted)", sub: "var(--sub)", soft: "var(--soft)", title: "var(--title)", text: "var(--text)" };
-const KEY = "qtrack_focus_chart";
 const RANGE_LABEL = { today: "Today", week: "Week", month: "Month", custom: "Custom" };
 const AXIS = 18; // room under the bars for labels
 
-const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
-const savePrefs = (p) => { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* storage blocked */ } };
+const loadPrefs = () => { try { return JSON.parse(localStorage.getItem("qtrack_focus_chart")) || {}; } catch { return {}; } };
+const savePrefs = (p) => saveChartPrefs(p); // merges, so the view and waking-hours choices stay
+const DAY_MS = 86400000;
+const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
 const pill = { padding: "3px 9px", fontSize: 11.5, color: C.soft, border: `1px solid ${C.line}`, borderRadius: 6, background: "transparent", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6, whiteSpace: "nowrap", fontFamily: "inherit" };
 const dateInput = { minWidth: 132, background: "transparent", border: `1px solid ${C.line}`, borderRadius: 6, color: C.soft, fontSize: 11.5, padding: "3px 8px", colorScheme: "dark", fontFamily: "'SF Mono', monospace", outline: "none" };
@@ -27,6 +31,13 @@ export default function FocusChart({ projects, mobile, refreshKey }) {
   const [err, setErr] = useState(null);
   const [hover, setHover] = useState(null);
   const [picking, setPicking] = useState(false);
+  const [dial, setDial] = useState(() => chartSettings());          // view, waking, wake
+  const [back, setBack] = useState(0);                               // days before today, for the dial views
+  const [picked, setPicked] = useState(null);                        // the block tapped on a dial
+  const [titles, setTitles] = useState({});
+  const view = dial.view, isDial = view !== "bars";
+  const setView = (v) => { saveChartPrefs({ view: v }); setDial(d => ({ ...d, view: v })); setPicked(null); setHover(null); };
+  const setWaking = (on) => { saveChartPrefs({ waking: on }); setDial(d => ({ ...d, waking: on })); setPicked(null); };
 
   const update = (patch) => setPrefs(p => { const n = { ...p, ...patch }; savePrefs(n); return n; });
   const live = projects.filter(p => !p.archived_at);
@@ -35,7 +46,12 @@ export default function FocusChart({ projects, mobile, refreshKey }) {
   const chosen = prefs.projects ? prefs.projects.filter(id => liveIds.has(id)) : null;
   const selected = chosen && chosen.length ? chosen : null;
 
-  const win = rangeWindow(prefs.range, { from: prefs.from, to: prefs.to });
+  // The dial views show one day (or the 7 days ending on it); Bars uses the range
+  const dayStart = new Date(startOfDay(new Date()).getTime() - back * DAY_MS);
+  const dialDays = Array.from({ length: view === "week" ? 7 : 1 }, (_, i) => new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate() - (view === "week" ? 6 - i : 0)));
+  const win = isDial
+    ? { start: dialDays[0], end: new Date(dayStart.getFullYear(), dayStart.getMonth(), dayStart.getDate() + 1), days: dialDays, hourly: view !== "week" }
+    : rangeWindow(prefs.range, { from: prefs.from, to: prefs.to });
   const startISO = win.start.toISOString(), endISO = win.end.toISOString();
   useEffect(() => {
     let alive = true;
@@ -44,6 +60,15 @@ export default function FocusChart({ projects, mobile, refreshKey }) {
       .catch(e => { console.error("Focus chart:", e); if (alive) setErr(e.message || "Couldn't load focus time"); });
     return () => { alive = false; };
   }, [startISO, endISO, refreshKey]);
+  // Task names for "tap a block", only when a dial is showing
+  useEffect(() => {
+    if (!isDial || !sessions) return;
+    let alive = true;
+    const iIds = sessions.map(s => s.issue_id).filter(Boolean), tIds = sessions.map(s => s.test_case_id).filter(Boolean);
+    if (!iIds.length && !tIds.length) return;
+    db.getTaskTitles(iIds, tIds).then(t => { if (alive) setTitles(t); }).catch(() => {});
+    return () => { alive = false; };
+  }, [isDial, sessions]);
 
   // Archived projects stay out of the chart, like the rest of Today
   const rows = (sessions || []).filter(s => liveIds.has(s.project_id));
@@ -60,7 +85,7 @@ export default function FocusChart({ projects, mobile, refreshKey }) {
   const days = win.days.length;
   const sub = [
     `${b.pomodoros} ${mobile ? "poms" : "pomodoros"}`,
-    !b.hourly && `${fmtDay(win.days[0])} – ${fmtDay(win.days[days - 1])}`,
+    !isDial && !b.hourly && `${fmtDay(win.days[0])} – ${fmtDay(win.days[days - 1])}`,
     !b.hourly && days > 7 && b.totalSeconds > 0 && `avg ${fmtDuration(b.totalSeconds / days)}/day`,
   ].filter(Boolean).join(" · ");
   const pickLabel = selected ? (selected.length === 1 ? nameOf[selected[0]] : `${selected.length} projects`) : mobile ? "All" : "All projects";
@@ -72,6 +97,28 @@ export default function FocusChart({ projects, mobile, refreshKey }) {
   };
 
   const hovered = hover != null ? b.slots[hover] : null;
+  const titleOf = (s) => (s.issue_id && titles["i:" + s.issue_id]) || (s.test_case_id && titles["t:" + s.test_case_id]) || "";
+  const spansFor = (d) => sessionSpans(rows, d, { projectIds: selected });
+  const now = new Date(), nowH = back === 0 ? now.getHours() + now.getMinutes() / 60 : null;
+  const dayLabel = back === 0 ? "Today" : back === 1 ? "Yesterday" : fmtDay(dayStart);
+  const dialLabel = view === "week" ? `${fmtDay(dialDays[0])} – ${back === 0 ? "today" : fmtDay(dayStart)}` : dayLabel;
+  const step = view === "week" ? 7 : 1;
+
+  const viewButtons = (
+    <div role="radiogroup" aria-label="Chart style" style={{ display: "inline-flex", border: `1px solid ${C.line}`, borderRadius: 6, overflow: "hidden" }}>
+      {VIEWS.map((v, i) => (
+        <button key={v} role="radio" aria-checked={view === v} onClick={() => setView(v)}
+          style={{ padding: "3px 9px", fontSize: 11.5, border: "none", borderLeft: i ? `1px solid ${C.line}` : "none", background: view === v ? C.line : "transparent", color: view === v ? C.text : C.sub, cursor: "pointer", fontFamily: "inherit" }}>{VIEW_LABEL[v]}</button>
+      ))}
+    </div>
+  );
+  const dayStepper = (
+    <span style={{ display: "inline-flex", alignItems: "center", border: `1px solid ${C.line}`, borderRadius: 6, overflow: "hidden" }}>
+      <button aria-label={view === "week" ? "Earlier week" : "Day before"} onClick={() => { setBack(x => x + step); setPicked(null); }} style={stepBtn}>‹</button>
+      <span style={{ padding: "3px 8px", fontSize: 11.5, color: C.soft, whiteSpace: "nowrap", borderLeft: `1px solid ${C.line}`, borderRight: `1px solid ${C.line}` }}>{dialLabel}</span>
+      <button aria-label={view === "week" ? "Later week" : "Day after"} disabled={back === 0} onClick={() => { setBack(x => Math.max(0, x - step)); setPicked(null); }} style={{ ...stepBtn, opacity: back === 0 ? 0.35 : 1, cursor: back === 0 ? "default" : "pointer" }}>›</button>
+    </span>
+  );
 
   const rangeButtons = (
     <div style={{ display: mobile ? "flex" : "inline-flex", border: `1px solid ${C.line}`, borderRadius: 6, overflow: "hidden", marginTop: mobile ? 10 : 0 }}>
@@ -99,6 +146,48 @@ export default function FocusChart({ projects, mobile, refreshKey }) {
     </span>
   );
 
+  // Dial views: the chart on the left, project totals and the tapped block on the right
+  let dialBody = null;
+  if (isDial) {
+    const total = fmtDuration(b.totalSeconds);
+    const pickProps = { colorOf, nameOf, titleOf, selected: picked?.key, onPick: setPicked };
+    const chart = view === "week"
+      ? <WeekRings {...pickProps} size={mobile ? 260 : 290} days={dialDays.map(d => ({ key: ymd(d), label: fmtWeekday(d), spans: spansFor(d) }))} center={{ big: total, small: back === 0 ? "last 7 days" : "these 7 days" }} />
+      : <FocusDial {...pickProps} size={mobile ? 260 : 290} mode={view} spans={spansFor(dayStart)} nowH={nowH}
+          wake={{ on: view === "day" && dial.waking, ...dial.wake }} center={{ big: total, small: back === 0 ? "focused today" : "focused" }}
+          ariaLabel={view === "clock" ? "Focus on a clock face: morning inside, afternoon and evening outside" : "Focus across the day"} />;
+    dialBody = (
+      <div style={{ display: "flex", flexDirection: mobile ? "column" : "row", alignItems: "center", gap: mobile ? 12 : 28, marginTop: 14 }}>
+        {err ? <div style={{ fontSize: 12, color: "var(--pink)", padding: 20 }}>{err}</div> : chart}
+        <div style={{ flex: 1, minWidth: 0, maxWidth: mobile ? "none" : 340, width: mobile ? "100%" : "auto", display: "flex", flexDirection: "column", gap: 9 }}>
+          {legend.length === 0 && sessions && <div style={{ fontSize: 12, color: C.muted }}>{back === 0 && view !== "week" ? "No focus yet today." : "No focus here."}</div>}
+          {legend.map(([pid, v]) => (
+            <div key={pid} style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 12.5, color: C.soft }}>
+              <i style={{ width: 9, height: 9, borderRadius: 3, background: colorOf[pid], flexShrink: 0 }} />
+              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{nameOf[pid]}</span>
+              <em style={{ fontStyle: "normal", fontFamily: "'SF Mono', monospace", color: C.muted, fontSize: 11.5 }}>{fmtDuration(v)}</em>
+            </div>
+          ))}
+          {picked ? (
+            <div style={{ marginTop: 4, padding: "9px 11px", background: "var(--raise2)", border: `1px solid ${C.line}`, borderRadius: 8, fontSize: 12, color: C.soft, lineHeight: 1.5 }}>
+              <div style={{ color: C.text, fontWeight: 500 }}>{picked.dayLabel ? `${picked.dayLabel}, ` : ""}{fmtRange(picked)} · {nameOf[picked.project_id] || "Project"}</div>
+              {titleOf(picked) || "No task linked"} · {fmtDuration(picked.seconds)}
+            </div>
+          ) : legend.length > 0 && <div style={{ fontSize: 11, color: C.muted }}>Tap a block to see its task</div>}
+          <div style={{ fontSize: 11, color: C.muted }}>
+            {view === "clock" ? "Inner ring: morning · outer ring: afternoon and evening" : view === "week" ? "One ring per day, today on the outside" : null}
+            {view === "day" && (
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                <input type="checkbox" checked={dial.waking} onChange={e => setWaking(e.target.checked)} style={{ accentColor: "var(--blue)", margin: 0 }} />
+                Waking hours only ({hourWord(dial.wake.from)}–{hourWord(dial.wake.to)})
+              </label>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div style={{ background: C.raise, border: `1px solid ${C.line}`, borderRadius: 8, padding: "12px 14px", minWidth: 0 }}>
       {/* Header: total on the left, filter and range on the right */}
@@ -106,12 +195,15 @@ export default function FocusChart({ projects, mobile, refreshKey }) {
         <span style={{ fontSize: 10, color: C.muted, textTransform: "uppercase", letterSpacing: 0.6 }}>Focus</span>
         {!mobile && <><span style={totalStyle}>{sessions ? fmtDuration(b.totalSeconds) : "–"}</span><span style={{ fontSize: 12, color: C.muted }}>{sessions ? sub : ""}</span></>}
         <span style={{ flex: 1 }} />
-        <span style={{ display: "inline-flex", gap: 6, alignItems: "center", alignSelf: "center" }}>{picker}{!mobile && rangeButtons}</span>
+        <span style={{ display: "inline-flex", gap: 6, alignItems: "center", alignSelf: "center", flexWrap: "wrap", justifyContent: "flex-end" }}>{!mobile && viewButtons}{picker}{!mobile && (isDial ? dayStepper : rangeButtons)}</span>
       </div>
       {mobile && <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 4 }}><span style={totalStyle}>{sessions ? fmtDuration(b.totalSeconds) : "–"}</span><span style={{ fontSize: 12, color: C.muted }}>{sessions ? sub : ""}</span></div>}
-      {mobile && rangeButtons}
+      {mobile && <div style={{ display: "flex", gap: 6, marginTop: 10, flexWrap: "wrap", alignItems: "center" }}>{viewButtons}{isDial && dayStepper}</div>}
+      {mobile && !isDial && rangeButtons}
 
-      {prefs.range === "custom" && (
+      {isDial && dialBody}
+
+      {!isDial && prefs.range === "custom" && (
         <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 10, flexWrap: "wrap" }}>
           <input type="date" value={prefs.from} max={prefs.to} onChange={e => e.target.value && update({ from: e.target.value })} style={dateInput} aria-label="From" />
           <span style={{ color: C.muted, fontSize: 11 }}>→</span>
@@ -120,7 +212,7 @@ export default function FocusChart({ projects, mobile, refreshKey }) {
       )}
 
       {/* Bars */}
-      <div onMouseLeave={() => setHover(null)} style={{ position: "relative", height, marginTop: 14, display: "flex", alignItems: "flex-end", gap, paddingBottom: AXIS }}>
+      {!isDial && <div onMouseLeave={() => setHover(null)} style={{ position: "relative", height, marginTop: 14, display: "flex", alignItems: "flex-end", gap, paddingBottom: AXIS }}>
         <div style={{ position: "absolute", left: 0, right: 0, bottom: AXIS, borderTop: `1px solid ${C.line}` }} />
         {[top / 2, top].map(g => (
           <div key={g} style={{ position: "absolute", left: 0, right: 0, bottom: AXIS + (g / top) * (height - AXIS - 4), borderTop: `1px dashed ${C.line2}` }}>
@@ -149,9 +241,9 @@ export default function FocusChart({ projects, mobile, refreshKey }) {
             {" · "}{Object.entries(hovered.byProject).sort((x, y) => y[1] - x[1]).map(([pid, v]) => `${nameOf[pid] || "Project"} ${fmtDuration(v)}`).join(", ")}
           </div>
         )}
-      </div>
+      </div>}
 
-      {legend.length > 0 && (
+      {!isDial && legend.length > 0 && (
         <div style={{ display: "flex", gap: mobile ? 10 : 14, marginTop: 10, flexWrap: "wrap" }}>
           {legend.map(([pid, v]) => (
             <span key={pid} style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, color: C.sub }}>
@@ -168,6 +260,10 @@ export default function FocusChart({ projects, mobile, refreshKey }) {
 const totalStyle = { fontFamily: "'SF Mono', monospace", fontSize: 20, fontWeight: 500, letterSpacing: -0.3, color: "var(--text)" };
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const fmtDay = (d) => `${MON[d.getMonth()]} ${d.getDate()}`;
+const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const fmtWeekday = (d) => `${WD[d.getDay()]} ${MON[d.getMonth()]} ${d.getDate()}`;
+const hourWord = (h) => (h % 24 === 0 ? "12 am" : h < 12 ? `${h} am` : h === 12 ? "12 pm" : `${h - 12} pm`);
+const stepBtn = { padding: "3px 8px", fontSize: 12, border: "none", background: "transparent", color: "var(--soft)", cursor: "pointer", fontFamily: "inherit", lineHeight: 1.2 };
 
 function Option({ on, onClick, label, color, value }) {
   return (

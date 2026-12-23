@@ -1,9 +1,11 @@
 // Settings: one page for appearance, planning, journal, the sidebar (for every project, plus
-// per-project overrides), the assistant and the account. Everything saves to the account.
+// per-project overrides), the assistant and the account. Everything saves to the account, except
+// the focus chart's style, which is kept on this device like the chart's range.
 import { useState } from "react";
 import { ThemePicker } from "../components/Sidebar";
 import NavIcon from "../components/NavIcon";
 import { QUOTE_SOURCES } from "../quotes";
+import { VIEWS, VIEW_LABEL, chartSettings, saveChartPrefs } from "../components/focusDialData";
 import { NAV_CHOICES, ALWAYS_SHOWN, isShown, normalizePrefs, setGlobal, setForProject } from "../navPrefs";
 
 const SECTIONS = [["appearance", "Appearance"], ["planning", "Planning"], ["journal", "Journal"], ["sidebar", "Sidebar"], ["assistant", "Assistant (Claude)"], ["account", "Account"]];
@@ -28,6 +30,10 @@ function Seg({ value, options, onChange, label }) {
 
 export default function SettingsView({ mobile, theme, onTheme, weekStart, onWeekStart, dailyGoal, onDailyGoal, urgentDays = 2, onUrgentDays, quoteSource, onQuoteSource, navPrefs, onNavPrefs, projects, onAssistant, onTutorial, onSignOut, email, isDemo }) {
   const [editing, setEditing] = useState(null); // project id whose overrides are open
+  const [chart, setChart] = useState(() => chartSettings());
+  const setChartPref = (patch) => setChart(chartSettings(saveChartPrefs(patch)));
+  const hourName = (h) => (h % 24 === 0 ? "12 am" : h < 12 ? `${h} am` : h === 12 ? "12 pm" : `${h - 12} pm`);
+  const hourSel = { background: "var(--raise2)", color: "var(--text)", border: "1px solid var(--line)", borderRadius: 6, padding: "4px 6px", fontSize: 12, fontFamily: "inherit" };
   const prefs = normalizePrefs(navPrefs);
   const live = projects.filter(p => !p.archived_at);
   const projectChoices = NAV_CHOICES.filter(c => c.scope !== "global");
@@ -58,6 +64,18 @@ export default function SettingsView({ mobile, theme, onTheme, weekStart, onWeek
             <Seg label="Week starts on" value={weekStart} onChange={onWeekStart} options={[{ value: 1, label: "Monday" }, { value: 0, label: "Sunday" }]} /></div>
           {onUrgentDays && <div style={row}><span style={{ flex: 1 }}>Urgent means due within<span style={hint}>Used by the matrix (Tasks → Matrix) and Claude</span></span>
             <Seg label="Urgent means due within" value={urgentDays} onChange={onUrgentDays} options={[{ value: 1, label: "1 day" }, { value: 2, label: "2 days" }, { value: 3, label: "3 days" }, { value: 7, label: "a week" }]} /></div>}
+          <div style={row}><span style={{ flex: 1 }}>Focus chart<span style={hint}>How the chart on the Focus page opens. Bars, a 24-hour day dial, a clock face, or a week of rings.</span></span>
+            <Seg label="Focus chart" value={chart.view} onChange={v => setChartPref({ view: v })} options={VIEWS.map(v => ({ value: v, label: VIEW_LABEL[v] }))} /></div>
+          <div style={row}><span style={{ flex: 1 }}>Waking hours<span style={hint}>Shaded outside these on the day dial, and the span of "Waking hours only"</span></span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <select aria-label="Day starts at" value={chart.wake.from} onChange={e => setChartPref({ wakeFrom: +e.target.value, wakeTo: chart.wake.to })} style={hourSel}>
+                {Array.from({ length: 13 }, (_, h) => h).filter(h => h < chart.wake.to).map(h => <option key={h} value={h}>{hourName(h)}</option>)}</select>
+              <span style={{ color: "var(--muted)", fontSize: 12 }}>to</span>
+              <select aria-label="Day ends at" value={chart.wake.to} onChange={e => setChartPref({ wakeFrom: chart.wake.from, wakeTo: +e.target.value })} style={hourSel}>
+                {Array.from({ length: 13 }, (_, i) => i + 12).filter(h => h > chart.wake.from).map(h => <option key={h} value={h}>{hourName(h)}</option>)}</select>
+            </span></div>
+          <div style={row}><span style={{ flex: 1 }}>Small focus dial on Today<span style={hint}>Off shows the plain progress bar</span></span>
+            <Switch label="Small focus dial on Today" on={chart.todayDial} onChange={v => setChartPref({ todayDial: v })} /></div>
           <div style={{ ...row, ...last }}><span style={{ flex: 1 }}>Daily goal<span style={hint}>Pomodoros of focus a day. Meetings take their share in Week and Today.</span></span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
               <button aria-label="Lower daily goal" onClick={() => onDailyGoal(Math.max(1, dailyGoal - 1))} style={{ ...btn, padding: "3px 9px" }}>−</button>
