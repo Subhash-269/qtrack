@@ -407,8 +407,11 @@ export const TOOLS = {
     scope: 'write',
     destructive: true,
     title: 'Delete task',
-    description: 'Delete one task (not a test case). Needs its task_id from search_tasks or get_today; confirm with the user first, naming the task. A task with any focus time is never deleted, because that time can’t be recreated: it is marked done instead and keeps its pomodoros (say so to the user). A task with no focus time is deleted; its notes are kept but unlinked. Either way it leaves the queue. Refused while the task is being timed. Can be undone for 10 minutes with the returned undo_id.',
-    input: (z) => ({ task_id: z.string().describe('Id of the task to delete') }),
+    description: 'Delete one task (not a test case). Needs its task_id from search_tasks or get_today; confirm with the user first, naming the task. If it has focus time (get_task shows focus_minutes), ask the user whether to keep that time or delete it too, since focus time can’t be recreated. Without with_focus, a task with focus time is marked done and keeps it; with with_focus: true the task and its focus sessions are deleted and the time comes off their totals. A task with no focus time is simply deleted; its notes are kept but unlinked. It leaves the queue either way. Refused while the task is being timed. Can be undone for 10 minutes with the returned undo_id.',
+    input: (z) => ({
+      task_id: z.string().describe('Id of the task to delete'),
+      with_focus: z.boolean().optional().describe('Also delete its focus sessions (only when the user chose to remove that time). Default false: a task with focus time is marked done instead'),
+    }),
     run: ({ client, userId }, args) => deleteTask(client, userId, args),
   },
 

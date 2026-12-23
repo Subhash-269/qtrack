@@ -193,13 +193,24 @@ export async function updateIssue(id, updates) {
   if (error) throw error
 }
 
-// Focus time can't be recreated, so a task with any focus on it is marked done instead of deleted:
-// it keeps its pomodoros and session history. Returns { deleted } or { markedDone, sessions }.
-export async function deleteIssue(id) {
-  const { data: focus, error: e1 } = await supabase.from('focus_sessions').select('id').eq('issue_id', id).eq('session_type', 'work')
-  if (e1) throw e1
-  const count = (focus || []).length
-  if (count > 0) { await updateIssueStatus(id, 'done'); return { markedDone: true, sessions: count } }
+// Focus time on a task, for the delete dialog
+export async function getIssueFocus(id) {
+  const { data, error } = await supabase.from('focus_sessions').select('duration_seconds').eq('issue_id', id).eq('session_type', 'work')
+  if (error) throw error
+  return { count: (data || []).length, minutes: Math.round((data || []).reduce((a, s) => a + (s.duration_seconds || 0), 0) / 60) }
+}
+
+// Focus time can't be recreated, so it only goes when the user says so. withFocus: true deletes
+// the task and its focus sessions (they come off the totals). Without it, a task with focus is
+// marked done and keeps them; a task with none is deleted. Returns what happened.
+export async function deleteIssue(id, { withFocus = false } = {}) {
+  if (withFocus) {
+    const { error: e0 } = await supabase.from('focus_sessions').delete().eq('issue_id', id)
+    if (e0) throw e0
+  } else {
+    const { count } = await getIssueFocus(id)
+    if (count > 0) { await updateIssueStatus(id, 'done'); return { markedDone: true, sessions: count } }
+  }
   const { error } = await supabase.from('issues').delete().eq('id', id)
   if (error) throw error
   return { deleted: true }

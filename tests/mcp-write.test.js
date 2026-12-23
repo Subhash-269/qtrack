@@ -239,12 +239,32 @@ describe('delete_task', () => {
 
     // Asking again: nothing changes, and it says why
     const again = await call('delete_task', { task_id: utc.id })
-    expect(again.summary).toMatch(/never deleted\. It is already done/)
+    expect(again.summary).toMatch(/already done\. To delete it and that time/)
     expect(await issueByTitle(UTC_BUG)).toMatchObject({ status: 'done' })
 
     await call('undo', { undo_id: data.undo_id })
     expect(await issueByTitle(UTC_BUG)).toMatchObject({ status: utc.status, resolved_at: utc.resolved_at ?? null })
     expect(await count('task_queue', 'item_id')).toBe(1)
+  })
+
+  it('with_focus deletes the task and its focus time; undo brings both back', async () => {
+    const utc = await issueByTitle(UTC_BUG)
+    const mine = async () => (await rows('focus_sessions')).filter(r => r.issue_id === utc.id)
+    const sessions = (await mine()).length
+    const total = (await rows('focus_sessions')).length
+    expect(sessions).toBeGreaterThan(0)
+
+    const { data, summary } = await call('delete_task', { task_id: utc.id, with_focus: true })
+    expect(summary).toMatch(new RegExp(`^Deleted task "${UTC_BUG}" and its ${sessions} focus sessions`))
+    expect(data.deleted_focus_sessions).toBe(sessions)
+    expect(await issueByTitle(UTC_BUG)).toBeUndefined()
+    expect((await rows('focus_sessions')).length).toBe(total - sessions)  // gone from the totals
+    await applyDbRules(utc.id)
+
+    await call('undo', { undo_id: data.undo_id })
+    expect(await issueByTitle(UTC_BUG)).toMatchObject({ id: utc.id, status: utc.status })
+    expect((await mine()).length).toBe(sessions)
+    expect((await rows('focus_sessions')).length).toBe(total)
   })
 
   it('deletes a task with no focus time and its queue entry; undo restores it with links and notes', async () => {
