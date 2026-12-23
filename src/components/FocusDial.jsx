@@ -108,7 +108,10 @@ export function FocusDial({ spans, mode = "day", wake = { on: false, ...WAKE_DEF
     if (waking && outside > 0 && !compact) body.push(<text key="out" x={CX} y={CX + r - 4} fontSize={11.5} fill="var(--muted)" textAnchor="middle">+{outside}m outside these hours</text>);
   }
 
-  const vb = compact ? "36 36 248 248" : "0 0 320 320";
+  // Always a square centred on the dial's middle, cropped to what is drawn: the clock face has no
+  // outer labels, so it gets a tighter box and comes out the same size as the day dial.
+  const half = compact ? 124 : mode === "clock" ? 130 : 160;
+  const vb = `${CX - half} ${CX - half} ${half * 2} ${half * 2}`;
   return (
     <svg viewBox={vb} role="img" aria-label={ariaLabel || "Focus by time of day"} style={{ display: "block", width: size, height: size, maxWidth: "100%", flexShrink: 0 }}>
       {body}
@@ -118,18 +121,18 @@ export function FocusDial({ spans, mode = "day", wake = { on: false, ...WAKE_DEF
 
 // days: [{ key, label, spans }], oldest first; the last one is the outer ring.
 export function WeekRings({ days, colorOf, nameOf = {}, titleOf, size = 300, selected, onPick, center }) {
-  const n = days.length, w = 9, r0 = 120 - (n - 1) * 13;
+  const n = days.length, step = 11, w = 8, r0 = 120 - (n - 1) * step; // leaves a hole wide enough for the total
   const body = [];
   days.forEach((d, i) => {
-    const r = r0 + i * 13;
+    const r = r0 + i * step;
     body.push(<circle key={`ring${i}`} cx={CX} cy={CX} r={r} fill="none" stroke="var(--line)" strokeWidth={w} />);
     d.spans.forEach((s, j) => body.push(<Block key={`b${i}-${j}`} k={`w${i}-${j}`} r={r} w={w} a0={hourAngle(s.from, "day")} a1={hourAngle(s.to, "day")}
       color={colorOf[s.project_id] || "var(--sub)"} sel={selected} onPick={onPick} span={{ ...s, dayLabel: d.label }}
       label={`${d.label}, ${fmtRange(s)} · ${nameOf[s.project_id] || "Project"}${titleOf?.(s) ? ` · ${titleOf(s)}` : ""}`} />));
   });
-  const rmax = r0 + (n - 1) * 13;
+  const rmax = r0 + (n - 1) * step;
   for (let h = 0; h < 24; h++) body.push(tick(rmax + 9, rmax + (h % 6 ? 12 : 15), h * 15, h % 6 === 0));
-  [0, 6, 12, 18].forEach(h => body.push(label(rmax + 24, h * 15, hourText(h), 11.5)));
+  [0, 6, 12, 18].forEach(h => body.push(label(rmax + 29, h * 15, hourText(h), 11.5)));
   if (center) {
     body.push(<text key="cb" x={CX} y={CX - 7} fontSize={17} fontWeight="600" fill="var(--text)" textAnchor="middle" dominantBaseline="middle" style={{ fontFamily: "'SF Mono', monospace" }}>{center.big}</text>);
     body.push(<text key="cs" x={CX} y={CX + 11} fontSize={10} fill="var(--muted)" textAnchor="middle" dominantBaseline="middle">{center.small}</text>);
