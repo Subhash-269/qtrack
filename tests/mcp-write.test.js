@@ -220,27 +220,52 @@ describe('delete_task', () => {
     await client.from('notes').update({ linked_issue_id: null }).eq('linked_issue_id', taskId)
   }
 
-  it('deletes the task and its queue entry; undo restores it with links, sessions and notes', async () => {
+  it('marks a task with focus time done instead of deleting it; undo reopens it', async () => {
     const utc = await issueByTitle(UTC_BUG)
     const count = async (t, col) => (await rows(t)).filter(r => r[col] === utc.id).length
-    const before = { links: await count('issue_test_links', 'issue_id'), sessions: await count('focus_sessions', 'issue_id'), notes: await count('notes', 'linked_issue_id') }
-    expect(before.links).toBeGreaterThan(0)
-    expect(before.sessions).toBeGreaterThan(0)
+    const sessions = await count('focus_sessions', 'issue_id')
+    expect(sessions).toBeGreaterThan(0)
+    expect(utc.status).not.toBe('done')
     expect(await count('task_queue', 'item_id')).toBe(1)
 
     const { data, summary } = await call('delete_task', { task_id: utc.id })
-    expect(summary).toMatch(new RegExp(`^Deleted task "${UTC_BUG}" \\(its ${before.sessions} focus sessions and ${before.notes} note`))
+    expect(summary).toMatch(new RegExp(`^Marked "${UTC_BUG}" done instead of deleting it: it has ${sessions} focus sessions`))
+    expect(data).toMatchObject({ kept: true, marked_done: true, focus_sessions: sessions })
+    const kept = await issueByTitle(UTC_BUG)
+    expect(kept).toMatchObject({ id: utc.id, status: 'done' })
+    expect(kept.resolved_at).toBeTruthy()
+    expect(await count('focus_sessions', 'issue_id')).toBe(sessions)  // history stays attached
+    expect(await count('task_queue', 'item_id')).toBe(0)
+
+    // Asking again: nothing changes, and it says why
+    const again = await call('delete_task', { task_id: utc.id })
+    expect(again.summary).toMatch(/never deleted\. It is already done/)
+    expect(await issueByTitle(UTC_BUG)).toMatchObject({ status: 'done' })
+
+    await call('undo', { undo_id: data.undo_id })
+    expect(await issueByTitle(UTC_BUG)).toMatchObject({ status: utc.status, resolved_at: utc.resolved_at ?? null })
+    expect(await count('task_queue', 'item_id')).toBe(1)
+  })
+
+  it('deletes a task with no focus time and its queue entry; undo restores it with links and notes', async () => {
+    const utc = await issueByTitle(UTC_BUG)
+    await client.from('focus_sessions').delete().eq('issue_id', utc.id)  // a task nobody has focused on
+    const count = async (t, col) => (await rows(t)).filter(r => r[col] === utc.id).length
+    const before = { links: await count('issue_test_links', 'issue_id'), notes: await count('notes', 'linked_issue_id') }
+    expect(before.links).toBeGreaterThan(0)
+    expect(await count('task_queue', 'item_id')).toBe(1)
+
+    const { data, summary } = await call('delete_task', { task_id: utc.id })
+    expect(summary).toMatch(new RegExp(`^Deleted task "${UTC_BUG}"`))
     expect(await issueByTitle(UTC_BUG)).toBeUndefined()
     expect(await count('task_queue', 'item_id')).toBe(0)
     await applyDbRules(utc.id)
-    expect(await count('focus_sessions', 'issue_id')).toBe(0)
 
     await call('undo', { undo_id: data.undo_id })
     const back = await issueByTitle(UTC_BUG)
     expect(back).toMatchObject({ id: utc.id, status: utc.status, priority: utc.priority, project_id: utc.project_id })
     expect(await count('task_queue', 'item_id')).toBe(1)
     expect(await count('issue_test_links', 'issue_id')).toBe(before.links)
-    expect(await count('focus_sessions', 'issue_id')).toBe(before.sessions)
     expect(await count('notes', 'linked_issue_id')).toBe(before.notes)
   })
 

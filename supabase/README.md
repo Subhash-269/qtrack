@@ -40,7 +40,7 @@ Tools:
 | `plan_week` | write | Set the planned day of many tasks at once (deadlines unchanged); one undo |
 | `replan_day` | write | Move leftovers in one go: today (+ Up next), tomorrow, later (no date) or let go (Skipped); undo restores all |
 | `log_focus` | write | Log 1–8 past pomodoros (25 min each) on a task or test case, ending at a given time; undo removes them |
-| `delete_task` | write | Delete a task by id (refused while it's being timed). Its sessions and notes stay, unlinked; undo restores the task and re-links them |
+| `delete_task` | write | Delete a task by id (refused while it’s being timed). A task with focus time is marked done instead, keeping its pomodoros; one without is deleted and its notes stay, unlinked. Undo puts it back |
 | `undo` | write | Reverse a change from the last 10 minutes by its `undo_id` |
 
 **Write tools are off until the user turns them on** in QTrack under *Settings → Assistant access*. That switch lives in `mcp_settings`, and its RLS only lets a first-party session change it: OAuth tokens carry a `client_id` claim, so an assistant can't turn on its own writes. Writes are limited to 60 an hour per user.

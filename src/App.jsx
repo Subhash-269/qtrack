@@ -1854,6 +1854,15 @@ function IssuesView({ takeOpenId, issues, files, fm, filterType, setFilterType, 
   const open = issues.filter(i => !isTaskDone(i.status)).sort(sortFn);
   const resolved = issues.filter(i => isTaskDone(i.status)).sort(sortFn);
 
+  // Every task delete goes through here. Focus time can't be recreated, so a task with any is
+  // marked done instead of deleted (storage.deleteIssue enforces the same rule).
+  const askDelete = (task, after) => {
+    const n = pomCount("issue", task.id), s = n === 1 ? "" : "s";
+    if (n === 0) { if (confirm(`Delete "${task.title}"?`)) { del(task.id); after?.(); } return; }
+    if (isTaskDone(task.status)) { alert(`"${task.title}" has ${n} focus session${s} on it, so it's kept to hold that time. It's already done.`); return; }
+    if (confirm(`"${task.title}" has ${n} focus session${s} on it. Deleting would lose that time, so it will be marked done instead.\n\nMark it done?`)) { del(task.id); after?.(); }
+  };
+
   // Detail modal
   const vi = viewId ? issues.find(x => x.id === viewId) : null;
   if (vi) {
@@ -1873,7 +1882,7 @@ function IssuesView({ takeOpenId, issues, files, fm, filterType, setFilterType, 
             <Select value={normalizeTaskStatus(vi.status)} onChange={s => { updS(vi.id, s); }} options={ISSUE_STATUSES} style={{ fontSize: 12 }} />
             <Btn small onClick={() => { setViewId(null); focusOn("issue", vi.id); }}>▶ Focus</Btn>
             <Btn small onClick={() => { setViewId(null); onEdit(vi); }}>✎ Edit</Btn>
-            <Btn small onClick={() => { if (confirm("Delete this task?")) { del(vi.id); setViewId(null); } }} style={{ color: "var(--pink)" }}>Delete</Btn>
+            <Btn small onClick={() => askDelete(vi, () => setViewId(null))} style={{ color: "var(--pink)" }}>Delete</Btn>
           </div>
           {/* Description */}
           {vi.description && <div style={{ fontSize: 13, color: "var(--title)", lineHeight: 1.6, marginBottom: 16, padding: "10px 12px", background: "var(--bg)", borderRadius: 6 }}>{vi.description}</div>}
@@ -1915,7 +1924,7 @@ function IssuesView({ takeOpenId, issues, files, fm, filterType, setFilterType, 
           {!dimmed && <Badge label={i.priority} colors={PC[i.priority]} />}
           <Select value={normalizeTaskStatus(i.status)} onChange={s => updS(i.id, s)} options={ISSUE_STATUSES} style={{ fontSize: 11, padding: "3px 6px" }} />
           <button onClick={() => onEdit(i)} title="Edit" style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer", fontSize: 12, padding: "2px 4px" }}>✎</button>
-          <button onClick={() => del(i.id)} style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer", fontSize: 14, padding: "2px 4px" }}>✕</button>
+          <button onClick={() => askDelete(i)} title="Delete" aria-label="Delete task" style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer", fontSize: 14, padding: "2px 4px" }}>✕</button>
         </div>
       </div>
       {!dimmed && <div style={{ marginTop: 8, display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center" }} onClick={e => e.stopPropagation()}>
@@ -2055,7 +2064,7 @@ function TestsView({ takeOpenId, tests, files, fm, filterFile, setFilterFile, ex
             <Btn small onClick={() => updS(t.id, "pass")} style={{ color: t.status === "pass" ? "var(--lime)" : "var(--muted)", borderColor: t.status === "pass" ? "#3B6D11" : undefined }}>✓</Btn>
             <Btn small onClick={() => updS(t.id, "fail")} style={{ color: t.status === "fail" ? "var(--pink)" : "var(--muted)", borderColor: t.status === "fail" ? "#A32D2D" : undefined }}>✗</Btn>
             <button onClick={() => onEdit(t)} title="Edit" style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer", fontSize: 12, padding: "2px 4px" }}>✎</button>
-            <button onClick={() => del(t.id)} style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer", fontSize: 14, padding: "2px 4px" }}>✕</button>
+            <button onClick={() => { if (confirm(`Delete "${t.title}"?`)) del(t.id); }} title="Delete" aria-label="Delete test" style={{ background: "none", border: "none", color: "var(--muted)", cursor: "pointer", fontSize: 14, padding: "2px 4px" }}>✕</button>
           </div>
         </div>
         <div style={{ padding: "0 14px 10px 32px", display: "flex", flexWrap: "wrap", gap: 4, alignItems: "center" }}>
